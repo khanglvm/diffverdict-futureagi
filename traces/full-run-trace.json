@@ -1,0 +1,156 @@
+{
+  "schema": "future-agi.traceai.otel.v1",
+  "project_name": "diffverdict-pr-agent",
+  "project_type": "OBSERVE",
+  "trace_id": "20e668ec9858eaea31458b01bb493f00",
+  "started_at": "2026-12-21T17:52:15.818Z",
+  "span_count": 6,
+  "spans": [
+    {
+      "trace_id": "20e668ec9858eaea31458b01bb493f00",
+      "span_id": "466e4def601dc800",
+      "parent_span_id": null,
+      "name": "diffverdict.review_pr",
+      "start_time_ms": 1797875535818,
+      "end_time_ms": 1797875535819,
+      "duration_ms": 1.061,
+      "status": {
+        "code": "OK",
+        "message": ""
+      },
+      "attributes": {
+        "fi.project.name": "diffverdict-pr-agent",
+        "fi.project.type": "OBSERVE",
+        "fi.span.kind": "AGENT",
+        "pr.id": "PR-101",
+        "agent.grounding_gate_enabled": true,
+        "agent.legacy_line_bug": false,
+        "verdict.decision": "BLOCK",
+        "eval.faithfulness": 1
+      },
+      "events": []
+    },
+    {
+      "trace_id": "20e668ec9858eaea31458b01bb493f00",
+      "span_id": "be2dcbe4d11b584f",
+      "parent_span_id": "466e4def601dc800",
+      "name": "tool.parse_unified_diff",
+      "start_time_ms": 1797875535818,
+      "end_time_ms": 1797875535818,
+      "duration_ms": 0.188,
+      "status": {
+        "code": "OK",
+        "message": ""
+      },
+      "attributes": {
+        "fi.project.name": "diffverdict-pr-agent",
+        "fi.project.type": "OBSERVE",
+        "fi.span.kind": "TOOL",
+        "diff.bytes": 372,
+        "diff.files_changed": 2,
+        "diff.added_lines": 3
+      },
+      "events": []
+    },
+    {
+      "trace_id": "20e668ec9858eaea31458b01bb493f00",
+      "span_id": "9cfb563268b169ce",
+      "parent_span_id": "466e4def601dc800",
+      "name": "tool.recall_episodic_memory",
+      "start_time_ms": 1797875535818,
+      "end_time_ms": 1797875535818,
+      "duration_ms": 0.01,
+      "status": {
+        "code": "OK",
+        "message": ""
+      },
+      "attributes": {
+        "fi.project.name": "diffverdict-pr-agent",
+        "fi.project.type": "OBSERVE",
+        "fi.span.kind": "TOOL",
+        "memory.active_waivers": 0,
+        "memory.prior_episodes": 0
+      },
+      "events": []
+    },
+    {
+      "trace_id": "20e668ec9858eaea31458b01bb493f00",
+      "span_id": "165e92375a9cb8b4",
+      "parent_span_id": "466e4def601dc800",
+      "name": "llm.propose_candidate_findings",
+      "start_time_ms": 1797875535818,
+      "end_time_ms": 1797875535819,
+      "duration_ms": 0.379,
+      "status": {
+        "code": "OK",
+        "message": ""
+      },
+      "attributes": {
+        "fi.project.name": "diffverdict-pr-agent",
+        "fi.project.type": "OBSERVE",
+        "fi.span.kind": "LLM",
+        "rules.count": 6,
+        "candidates.total": 2,
+        "candidates.rule_engine": 1,
+        "candidates.llm_or_external": 1
+      },
+      "events": []
+    },
+    {
+      "trace_id": "20e668ec9858eaea31458b01bb493f00",
+      "span_id": "7ab92fadfa087986",
+      "parent_span_id": "466e4def601dc800",
+      "name": "guardrail.verify_citations_and_faithfulness",
+      "start_time_ms": 1797875535819,
+      "end_time_ms": 1797875535819,
+      "duration_ms": 0.229,
+      "status": {
+        "code": "OK",
+        "message": ""
+      },
+      "attributes": {
+        "fi.project.name": "diffverdict-pr-agent",
+        "fi.project.type": "OBSERVE",
+        "fi.span.kind": "GUARDRAIL",
+        "guardrail.enabled": true,
+        "guardrail.verified_count": 1,
+        "guardrail.hallucinations_blocked": 1,
+        "guardrail.waived_count": 0,
+        "guardrail.human_escalations": 0
+      },
+      "events": [
+        {
+          "name": "hallucination_blocked",
+          "timestamp_ms": 1797875535819,
+          "attributes": {
+            "ruleId": "SEC-002",
+            "file": "src/billing.mjs",
+            "line": 42,
+            "reason": "Hallucinated line citation: src/billing.mjs:42 is not an added line in this PR diff."
+          }
+        }
+      ]
+    },
+    {
+      "trace_id": "20e668ec9858eaea31458b01bb493f00",
+      "span_id": "d49dae2086943b1b",
+      "parent_span_id": "466e4def601dc800",
+      "name": "evaluator.emit_merge_verdict",
+      "start_time_ms": 1797875535819,
+      "end_time_ms": 1797875535819,
+      "duration_ms": 0.012,
+      "status": {
+        "code": "OK",
+        "message": ""
+      },
+      "attributes": {
+        "fi.project.name": "diffverdict-pr-agent",
+        "fi.project.type": "OBSERVE",
+        "fi.span.kind": "EVALUATOR",
+        "verdict.decision": "BLOCK",
+        "eval.faithfulness": 1
+      },
+      "events": []
+    }
+  ]
+}

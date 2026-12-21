@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DiffVerdict | Grounded PR Review Agent with Future AGI Tracing and Evals</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b111a;
+      --surface: #121b28;
+      --surface-2: #182334;
+      --border: #27364d;
+      --text: #e6edf7;
+      --muted: #93a4bd;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #f43f5e;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.55rem;
+      letter-spacing: -0.02em;
+    }
+    .nav-links {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .nav-links a {
+      color: var(--text);
+      text-decoration: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+    }
+    .nav-links a:hover { border-color: var(--accent); color: var(--accent); }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin: 24px 0;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .kpi-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .kpi-val {
+      font-size: 1.65rem;
+      font-weight: 700;
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .c-green { color: var(--green); }
+    .c-accent { color: var(--accent); }
+    .c-red { color: var(--red); }
+    .c-amber { color: var(--amber); }
+    section {
+      margin-top: 28px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 1.15rem;
+      letter-spacing: -0.01em;
+    }
+    .sec-desc {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      font-variant-numeric: tabular-nums;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-family: var(--mono);
+      font-weight: 600;
+    }
+    .tag-AGENT { background: #1e3a5f; color: #7dd3fc; }
+    .tag-TOOL { background: #1f2937; color: #cbd5e1; }
+    .tag-LLM { background: #3b1f5c; color: #d8b4fe; }
+    .tag-GUARDRAIL { background: #14532d; color: #86efac; }
+    .tag-EVALUATOR { background: #422006; color: #fcd34d; }
+    .span-list { display: flex; flex-direction: column; gap: 10px; }
+    .span-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .span-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .span-name { font-family: var(--mono); font-size: 0.9rem; font-weight: 600; }
+    .span-meta { margin-left: auto; font-family: var(--mono); font-size: 0.78rem; color: var(--muted); }
+    .attrs {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+      word-break: break-word;
+    }
+    .event-box {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-left: 3px solid var(--red);
+      background: rgba(244, 63, 94, 0.09);
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      border-radius: 4px;
+    }
+    .callout {
+      background: var(--surface-2);
+      border-left: 3px solid var(--amber);
+      padding: 12px 14px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+    .sandbox-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 820px) {
+      .sandbox-grid { grid-template-columns: 1fr; }
+    }
+    textarea {
+      width: 100%;
+      min-height: 190px;
+      background: #090e16;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      resize: vertical;
+    }
+    button.primary {
+      margin-top: 10px;
+      background: var(--accent);
+      color: #06131f;
+      border: 0;
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.88rem;
+    }
+    button.primary:hover { filter: brightness(1.08); }
+    pre.out {
+      margin: 0;
+      background: #090e16;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      overflow-x: auto;
+      min-height: 190px;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>DiffVerdict: Grounded PR Review Agent with Future AGI Tracing and Evals</h1>
+      <nav class="nav-links" aria-label="Project links">
+        <a href="https://github.com/khanglvm/diffverdict-futureagi" target="_blank" rel="noreferrer">GitHub Repo</a>
+        <a href="#trace-section">TraceAI Waterfall</a>
+        <a href="#eval-section">12-PR Eval Benchmark</a>
+        <a href="#sandbox-section">Live Diff Sandbox</a>
+      </nav>
+    </header>
+
+    <div class="kpi-grid" id="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">Leaked hallucinations</div>
+        <div class="kpi-val c-green" id="kpi-halluc">0.0%</div>
+        <div class="kpi-sub">Down from 50.0% (9/18) in unverified baseline</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Mean faithfulness</div>
+        <div class="kpi-val c-accent" id="kpi-faith">1.000</div>
+        <div class="kpi-sub">Up from 0.556 in unverified baseline</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">12-PR Rule F1</div>
+        <div class="kpi-val c-green" id="kpi-f1">1.000</div>
+        <div class="kpi-sub">Up from 0.800 before trace-caught line-drift fix</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Hallucinations blocked</div>
+        <div class="kpi-val c-amber" id="kpi-blocked">9 / 9</div>
+        <div class="kpi-sub">Every fake file, line, and quote claim pruned</div>
+      </div>
+    </div>
+
+    <section id="eval-section">
+      <h2>12-PR evaluation benchmark (Future AGI faithfulness and rule accuracy)</h2>
+      <p class="sec-desc">
+        Measured on 12 unified git diffs mixing real policy violations (hardcoded secrets, SQL interpolation, eval/innerHTML, missing tests) with 9 realistic LLM reviewer hallucinations.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>System variant</th>
+              <th>Precision</th>
+              <th>Recall</th>
+              <th>F1</th>
+              <th>Faithfulness</th>
+              <th>Leaked hallucinations</th>
+              <th>Blocked</th>
+            </tr>
+          </thead>
+          <tbody id="eval-tbody"></tbody>
+        </table>
+      </div>
+      <div class="callout" style="margin-top: 16px;">
+        <strong>Bug caught and fixed via trace and eval review:</strong>
+        During v1 evaluation, our trace showed three genuine violations in multi-hunk diffs (PR-102, PR-103, PR-108) being rejected as hallucinated line numbers, dropping recall to 0.667.
+        Inspecting the <code>tool.parse_unified_diff</code> span revealed that deleted lines (<code>-</code>) were incrementing the new-file line counter.
+        Fixing that line tracker in <code>src/diff-parser.mjs</code> restored recall from 0.667 to 1.000 while keeping leaked hallucinations at 0.0%.
+      </div>
+    </section>
+
+    <section id="trace-section">
+      <h2>Step-by-step Future AGI traceAI span waterfall (PR-101)</h2>
+      <p class="sec-desc" id="trace-meta">
+        OpenTelemetry trace recorded with schema <code>future-agi.traceai.otel.v1</code> (exportable directly via OTLP/HTTP when <code>FI_API_KEY</code> and <code>FI_SECRET_KEY</code> are set).
+      </p>
+      <div class="span-list" id="span-list"></div>
+    </section>
+
+    <section id="sandbox-section">
+      <h2>Live browser grounding sandbox</h2>
+      <p class="sec-desc">
+        Paste any unified git diff below. The sandbox runs the same deterministic team rules plus a simulated hallucinated LLM comment on line 42 so you can verify the citation gate live.
+      </p>
+      <div class="sandbox-grid">
+        <div>
+          <label for="diff-input" style="font-size: 0.84rem; color: var(--muted); display: block; margin-bottom: 6px;">Unified git diff</label>
+          <textarea id="diff-input">diff --git a/src/payments.mjs b/src/payments.mjs
+--- a/src/payments.mjs
++++ b/src/payments.mjs
+@@ -1,4 +1,4 @@
+ import { db } from './db.mjs';
+-const oldMode = true;
+-const legacyFlag = false;
++export async function charge(userId) {
++  return db.query(`SELECT * FROM users WHERE id = ${userId}`);
+ }</textarea>
+          <button class="primary" id="run-btn" type="button">Run Grounded Review</button>
+        </div>
+        <div>
+          <label style="font-size: 0.84rem; color: var(--muted); display: block; margin-bottom: 6px;">Verified verdict and blocked hallucinations</label>
+          <pre class="out" id="sandbox-out">Click "Run Grounded Review" to inspect live diff verification.</pre>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function parseDiffBrowser(diffText) {
+      const files = [];
+      let cur = null, inHunk = false, newLine = 0;
+      for (const raw of diffText.split(/\r?\n/)) {
+        if (raw.startsWith("diff --git ")) {
+          if (cur) files.push(cur);
+          cur = { path: null, added: new Map() };
+          inHunk = false;
+        } else if (raw.startsWith("+++ ")) {
+          if (!cur) cur = { path: null, added: new Map() };
+          cur.path = raw.slice(4).replace(/^b\//, "").trim();
+        } else {
+          const m = raw.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+          if (m && cur) {
+            newLine = Number(m[1]);
+            inHunk = true;
+          } else if (inHunk && cur) {
+            if (raw.startsWith("+")) {
+              cur.added.set(newLine, raw.slice(1));
+              newLine += 1;
+            } else if (raw.startsWith(" ")) {
+              newLine += 1;
+            }
+          }
+        }
+      }
+      if (cur && cur.path) files.push(cur);
+      return files;
+    }
+
+    function runBrowserReview(diffText, rules) {
+      const files = parseDiffBrowser(diffText);
+      const candidates = [];
+      for (const r of rules) {
+        if (r.type === "require_test_file") {
+          const hasSrc = files.some((f) => f.path.startsWith("src/") && f.added.size > 0);
+          const hasTest = files.some((f) => f.path.startsWith("tests/") || /\.test\.|\.spec\./.test(f.path));
+          if (hasSrc && !hasTest) {
+            candidates.push({ ruleId: r.id, severity: r.severity, scope: "repo", file: files[0].path, line: null, quote: null, message: r.description });
+          }
+          continue;
+        }
+        const rx = new RegExp(r.pattern, "i");
+        for (const f of files) {
+          for (const [ln, code] of f.added.entries()) {
+            const m = code.match(rx);
+            if (m) {
+              candidates.push({ ruleId: r.id, severity: r.severity, scope: "line", file: f.path, line: ln, quote: m[0], message: r.description });
+            }
+          }
+        }
+      }
+      candidates.push({
+        ruleId: "SEC-001",
+        severity: "critical",
+        scope: "line",
+        file: files[0]?.path || "src/ghost.mjs",
+        line: 42,
+        quote: "sk-live-hallucinated-token",
+        message: "Simulated LLM hallucination claiming a leaked API key on line 42."
+      });
+
+      const fileMap = new Map(files.map((f) => [f.path, f]));
+      const verified = [], blocked = [];
+      for (const c of candidates) {
+        if (c.scope === "repo") {
+          verified.push({ ...c, faithfulness: 1.0 });
+          continue;
+        }
+        const f = fileMap.get(c.file);
+        const lineText = f?.added.get(c.line);
+        if (!f || lineText === undefined || (c.quote && !lineText.includes(c.quote))) {
+          blocked.push({
+            ...c,
+            faithfulness: 0.0,
+            reason: !f
+              ? `File ${c.file} not in diff`
+              : lineText === undefined
+              ? `Line ${c.file}:${c.line} is not an added line in this diff`
+              : `Quote '${c.quote}' not present on line ${c.line}`
+          });
+        } else {
+          verified.push({ ...c, faithfulness: 1.0, matchedLine: lineText.trim() });
+        }
+      }
+      const hasBlock = verified.some((v) => ["critical", "high"].includes(v.severity));
+      return {
+        verdict: hasBlock ? "BLOCK" : verified.length ? "NEEDS_HUMAN" : "APPROVE",
+        filesParsed: files.map((f) => `${f.path} (+${f.added.size} lines)`),
+        faithfulness: 1.0,
+        verifiedFindings: verified,
+        blockedHallucinations: blocked
+      };
+    }
+
+    let loadedRules = [];
+
+    fetch("./data.json")
+      .then((r) => r.json())
+      .then((data) => {
+        loadedRules = data.rules.rules;
+        const tbody = document.getElementById("eval-tbody");
+        tbody.innerHTML = data.evals.models
+          .map((m) => `<tr>
+            <td><strong>${esc(m.label)}</strong></td>
+            <td>${m.precision.toFixed(4)}</td>
+            <td>${m.recall.toFixed(4)}</td>
+            <td>${m.f1.toFixed(4)}</td>
+            <td>${m.meanFaithfulness.toFixed(4)}</td>
+            <td class="${m.leakedHallucinations === 0 ? "c-green" : "c-red"}">${m.leakedHallucinations} (${(m.leakedHallucinationRate * 100).toFixed(1)}%)</td>
+            <td>${m.hallucinationsCaught}</td>
+          </tr>`)
+          .join("");
+
+        document.getElementById("trace-meta").innerHTML =
+          `Trace ID: <code>${esc(data.trace.trace_id)}</code> · Project: <code>${esc(data.trace.project_name)}</code> · Spans: <strong>${data.trace.span_count}</strong> · Schema: <code>${esc(data.trace.schema)}</code>`;
+
+        const spanList = document.getElementById("span-list");
+        spanList.innerHTML = data.trace.spans
+          .map((s) => {
+            const kind = s.attributes["fi.span.kind"] || "TOOL";
+            const attrs = Object.entries(s.attributes)
+              .filter(([k]) => !k.startsWith("fi.project."))
+              .map(([k, v]) => `${k}=${JSON.stringify(v)}`)
+              .join(" · ");
+            const eventsHtml = (s.events || [])
+              .map((ev) => `<div class="event-box">EVENT ${esc(ev.name)}: ${esc(JSON.stringify(ev.attributes))}</div>`)
+              .join("");
+            return `<div class="span-card">
+              <div class="span-head">
+                <span class="tag tag-${esc(kind)}">${esc(kind)}</span>
+                <span class="span-name">${esc(s.name)}</span>
+                <span class="span-meta">span=${esc(s.span_id)} · ${Number(s.duration_ms || 0).toFixed(3)} ms</span>
+              </div>
+              <div class="attrs">${esc(attrs)}</div>
+              ${eventsHtml}
+            </div>`;
+          })
+          .join("");
+
+        document.getElementById("sandbox-out").textContent = JSON.stringify(
+          runBrowserReview(document.getElementById("diff-input").value, loadedRules),
+          null,
+          2
+        );
+      });
+
+    document.getElementById("run-btn").addEventListener("click", () => {
+      const diff = document.getElementById("diff-input").value;
+      document.getElementById("sandbox-out").textContent = JSON.stringify(
+        runBrowserReview(diff, loadedRules),
+        null,
+        2
+      );
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "episodes": [
+    {
+      "timestamp": "2026-12-21T17:52:15.819Z",
+      "prId": "PR-101",
+      "verdict": "BLOCK",
+      "filesChanged": 2,
+      "verifiedCount": 1,
+      "hallucinationsBlocked": 1,
+      "faithfulness": 1,
+      "traceId": "20e668ec9858eaea31458b01bb493f00"
+    }
+  ],
+  "waivers": []
+}

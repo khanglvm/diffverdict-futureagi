@@ -1,0 +1,50 @@
+{
+  "team": "Platform Engineering",
+  "minFaithfulness": 0.90,
+  "humanApprovalConfidenceThreshold": 0.80,
+  "requireTestsForSrcChanges": true,
+  "rules": [
+    {
+      "id": "SEC-001",
+      "severity": "critical",
+      "description": "No hardcoded API keys, bearer tokens, or private key blocks in committed source.",
+      "pattern": "(?:sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA |EC )?PRIVATE KEY-----|api[_-]?key\\s*[:=]\\s*['\"][A-Za-z0-9_\\-]{16,}['\"])",
+      "excludePaths": ["tests/", ".test.", "fixtures/"]
+    },
+    {
+      "id": "SEC-002",
+      "severity": "critical",
+      "description": "No raw SQL string interpolation in query calls; use parameterized queries.",
+      "pattern": "(?:query|execute)\\s*\\(\\s*`[^`]*(?:SELECT|INSERT|UPDATE|DELETE)[^`]*\\$\\{",
+      "excludePaths": ["tests/", ".test."]
+    },
+    {
+      "id": "SEC-003",
+      "severity": "high",
+      "description": "No dynamic eval(), new Function(), or unsanitized innerHTML assignments.",
+      "pattern": "(?:\\beval\\s*\\(|\\bnew\\s+Function\\s*\\(|\\.innerHTML\\s*=)",
+      "excludePaths": ["tests/", ".test."]
+    },
+    {
+      "id": "REL-001",
+      "severity": "medium",
+      "description": "No debug console.log calls left in production src/ files; use structured logger.",
+      "pattern": "\\bconsole\\.log\\s*\\(",
+      "includePaths": ["src/"],
+      "excludePaths": ["src/cli.mjs", "tests/", ".test."]
+    },
+    {
+      "id": "REL-002",
+      "severity": "high",
+      "description": "No empty catch blocks that silently swallow runtime errors.",
+      "pattern": "catch\\s*(?:\\([^)]*\\))?\\s*\\{\\s*\\}",
+      "excludePaths": ["tests/", ".test."]
+    },
+    {
+      "id": "ARCH-001",
+      "severity": "high",
+      "description": "Production src/ changes must include or update at least one test file unless explicitly waived.",
+      "type": "require_test_file"
+    }
+  ]
+}

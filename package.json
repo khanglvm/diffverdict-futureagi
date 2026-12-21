@@ -1,0 +1,19 @@
+{
+  "name": "diffverdict-futureagi",
+  "version": "1.0.0",
+  "description": "Grounded PR review and merge-gate agent with Future AGI traceAI OpenTelemetry tracing and faithfulness evaluation.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "diffverdict": "./src/cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "demo": "node src/cli.mjs demo",
+    "eval": "node src/cli.mjs eval",
+    "review": "node src/cli.mjs review"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
