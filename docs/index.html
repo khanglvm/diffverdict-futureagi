@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>DiffVerdict | Grounded PR Review Agent with Future AGI Tracing and Evals</title>
+  <title>DiffVerdict v2 | Grounded PR Review Agent with Future AGI TraceAI and Evals</title>
   <style>
     :root {
       color-scheme: dark;
@@ -29,7 +29,7 @@
       line-height: 1.5;
     }
     .wrap {
-      max-width: 1120px;
+      max-width: 1160px;
       margin: 0 auto;
       padding: 28px 20px 64px;
     }
@@ -44,7 +44,7 @@
     }
     h1 {
       margin: 0;
-      font-size: 1.55rem;
+      font-size: 1.5rem;
       letter-spacing: -0.02em;
     }
     .nav-links {
@@ -64,7 +64,7 @@
     .nav-links a:hover { border-color: var(--accent); color: var(--accent); }
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 14px;
       margin: 24px 0;
     }
@@ -103,20 +103,20 @@
       padding: 20px;
     }
     h2 {
-      margin: 0 0 10px;
+      margin: 0 0 12px;
       font-size: 1.15rem;
       letter-spacing: -0.01em;
     }
-    .sec-desc {
+    .sec-meta {
       margin: 0 0 16px;
       color: var(--muted);
-      font-size: 0.9rem;
+      font-size: 0.88rem;
     }
     .table-wrap { overflow-x: auto; }
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       font-variant-numeric: tabular-nums;
     }
     th, td {
@@ -127,14 +127,16 @@
     th {
       color: var(--muted);
       font-weight: 600;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
+    a.inline-link { color: var(--accent); text-decoration: none; }
+    a.inline-link:hover { text-decoration: underline; }
     .tag {
       display: inline-block;
       padding: 2px 8px;
-      border-radius: 999px;
+      border-radius: 6px;
       font-size: 0.74rem;
       font-family: var(--mono);
       font-weight: 600;
@@ -180,7 +182,7 @@
       border-left: 3px solid var(--amber);
       padding: 12px 14px;
       border-radius: 6px;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
     }
     .sandbox-grid {
       display: grid;
@@ -192,7 +194,7 @@
     }
     textarea {
       width: 100%;
-      min-height: 190px;
+      min-height: 210px;
       background: #090e16;
       color: var(--text);
       border: 1px solid var(--border);
@@ -223,7 +225,7 @@
       font-family: var(--mono);
       font-size: 0.78rem;
       overflow-x: auto;
-      min-height: 190px;
+      min-height: 210px;
       white-space: pre-wrap;
     }
   </style>
@@ -231,12 +233,13 @@
 <body>
   <div class="wrap">
     <header>
-      <h1>DiffVerdict: Grounded PR Review Agent with Future AGI Tracing and Evals</h1>
+      <h1>DiffVerdict v2: Grounded PR Review Agent</h1>
       <nav class="nav-links" aria-label="Project links">
         <a href="https://github.com/khanglvm/diffverdict-futureagi" target="_blank" rel="noreferrer">GitHub Repo</a>
+        <a href="#eval-section">Open-Source Benchmark</a>
+        <a href="#corpus-section">Real Commit Breakdown</a>
         <a href="#trace-section">TraceAI Waterfall</a>
-        <a href="#eval-section">12-PR Eval Benchmark</a>
-        <a href="#sandbox-section">Live Diff Sandbox</a>
+        <a href="#sandbox-section">Diff Sandbox</a>
       </nav>
     </header>
 
@@ -244,80 +247,98 @@
       <div class="kpi">
         <div class="kpi-label">Leaked hallucinations</div>
         <div class="kpi-val c-green" id="kpi-halluc">0.0%</div>
-        <div class="kpi-sub">Down from 50.0% (9/18) in unverified baseline</div>
+        <div class="kpi-sub" id="kpi-halluc-sub">Down from 62.5% in unverified baseline</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">Mean faithfulness</div>
-        <div class="kpi-val c-accent" id="kpi-faith">1.000</div>
-        <div class="kpi-sub">Up from 0.556 in unverified baseline</div>
+        <div class="kpi-label">Open-source F1</div>
+        <div class="kpi-val c-green" id="kpi-f1">1.0000</div>
+        <div class="kpi-sub" id="kpi-f1-sub">Up from 0.3333 regex baseline on 18 real commits</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">12-PR Rule F1</div>
-        <div class="kpi-val c-green" id="kpi-f1">1.000</div>
-        <div class="kpi-sub">Up from 0.800 before trace-caught line-drift fix</div>
+        <div class="kpi-label">Citation faithfulness</div>
+        <div class="kpi-val c-accent" id="kpi-faith">1.0000</div>
+        <div class="kpi-sub" id="kpi-faith-sub">Verified via @future-agi/ai-evaluation</div>
       </div>
       <div class="kpi">
         <div class="kpi-label">Hallucinations blocked</div>
-        <div class="kpi-val c-amber" id="kpi-blocked">9 / 9</div>
-        <div class="kpi-sub">Every fake file, line, and quote claim pruned</div>
+        <div class="kpi-val c-amber" id="kpi-blocked">15 / 15</div>
+        <div class="kpi-sub" id="kpi-blocked-sub">Mean review latency: 20.8 ms</div>
       </div>
     </div>
 
     <section id="eval-section">
-      <h2>12-PR evaluation benchmark (Future AGI faithfulness and rule accuracy)</h2>
-      <p class="sec-desc">
-        Measured on 12 unified git diffs mixing real policy violations (hardcoded secrets, SQL interpolation, eval/innerHTML, missing tests) with 9 realistic LLM reviewer hallucinations.
-      </p>
+      <h2>Open-source GitHub ablation benchmark</h2>
+      <p class="sec-meta" id="eval-meta"></p>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>System variant</th>
+              <th>Variant</th>
               <th>Precision</th>
               <th>Recall</th>
               <th>F1</th>
-              <th>Faithfulness</th>
-              <th>Leaked hallucinations</th>
+              <th>Citation faith.</th>
+              <th>FI local faith.</th>
+              <th>Leaked</th>
               <th>Blocked</th>
+              <th>Mean ms</th>
             </tr>
           </thead>
           <tbody id="eval-tbody"></tbody>
         </table>
       </div>
       <div class="callout" style="margin-top: 16px;">
-        <strong>Bug caught and fixed via trace and eval review:</strong>
-        During v1 evaluation, our trace showed three genuine violations in multi-hunk diffs (PR-102, PR-103, PR-108) being rejected as hallucinated line numbers, dropping recall to 0.667.
-        Inspecting the <code>tool.parse_unified_diff</code> span revealed that deleted lines (<code>-</code>) were incrementing the new-file line counter.
-        Fixing that line tracker in <code>src/diff-parser.mjs</code> restored recall from 0.667 to 1.000 while keeping leaked hallucinations at 0.0%.
+        <strong>Why AST + dataflow and the grounding gate are both required:</strong>
+        On <code>OWASP/NodeGoat@c28fd67dbc</code>, the legacy regex scanner fires a false positive on comment line 25 (<code>// Insecure use of eval()</code>), capping grounded regex precision at 0.8889 while missing multi-line, variable-indirected, and Python security bugs (recall 0.3333). Replacing regex with Babel AST + Python structural taint raises recall to 1.0000, and pairing it with the citation + <code>@future-agi/ai-evaluation</code> guardrail cuts leaked LLM hallucinations from 38.5% to 0.0%.
+      </div>
+    </section>
+
+    <section id="corpus-section">
+      <h2>Real open-source commit results</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Repository and commit</th>
+              <th>Language</th>
+              <th>Category</th>
+              <th>Verdict</th>
+              <th>TP / FP / FN</th>
+              <th>Blocked</th>
+              <th>Latency</th>
+            </tr>
+          </thead>
+          <tbody id="corpus-tbody"></tbody>
+        </table>
       </div>
     </section>
 
     <section id="trace-section">
-      <h2>Step-by-step Future AGI traceAI span waterfall (PR-101)</h2>
-      <p class="sec-desc" id="trace-meta">
-        OpenTelemetry trace recorded with schema <code>future-agi.traceai.otel.v1</code> (exportable directly via OTLP/HTTP when <code>FI_API_KEY</code> and <code>FI_SECRET_KEY</code> are set).
-      </p>
+      <h2>Future AGI TraceAI OpenTelemetry waterfall</h2>
+      <p class="sec-meta" id="trace-meta"></p>
       <div class="span-list" id="span-list"></div>
     </section>
 
     <section id="sandbox-section">
-      <h2>Live browser grounding sandbox</h2>
-      <p class="sec-desc">
-        Paste any unified git diff below. The sandbox runs the same deterministic team rules plus a simulated hallucinated LLM comment on line 42 so you can verify the citation gate live.
-      </p>
+      <h2>Browser grounding sandbox</h2>
       <div class="sandbox-grid">
         <div>
-          <label for="diff-input" style="font-size: 0.84rem; color: var(--muted); display: block; margin-bottom: 6px;">Unified git diff</label>
-          <textarea id="diff-input">diff --git a/src/payments.mjs b/src/payments.mjs
---- a/src/payments.mjs
-+++ b/src/payments.mjs
-@@ -1,4 +1,4 @@
- import { db } from './db.mjs';
--const oldMode = true;
--const legacyFlag = false;
-+export async function charge(userId) {
-+  return db.query(`SELECT * FROM users WHERE id = ${userId}`);
- }</textarea>
+          <label for="diff-input" style="font-size: 0.84rem; color: var(--muted); display: block; margin-bottom: 6px;">Unified git diff (OWASP/NodeGoat commit c28fd67dbc)</label>
+          <textarea id="diff-input">diff --git a/app/routes/contributions.js b/app/routes/contributions.js
+--- a/app/routes/contributions.js
++++ b/app/routes/contributions.js
+@@ -20,11 +20,19 @@ function ContributionsHandler(db) {
+     };
+ 
+     this.handleContributionsUpdate = function(req, res, next) {
+-        // Code fixed to prevent injection attacks
++
++        /*jslint evil: true */
++        // Insecure use of eval() to parse inputs
++        var preTax = eval(req.body.preTax);
++        var afterTax = eval(req.body.afterTax);
++        var roth = eval(req.body.roth);</textarea>
           <button class="primary" id="run-btn" type="button">Run Grounded Review</button>
         </div>
         <div>
@@ -363,45 +384,52 @@
       return files;
     }
 
+    function stripLineComment(code) {
+      const trimmed = code.trim();
+      if (trimmed.startsWith("//") || trimmed.startsWith("/*") || trimmed.startsWith("*") || trimmed.startsWith("#")) {
+        return "";
+      }
+      return code.replace(/\/\/.*$/, "");
+    }
+
     function runBrowserReview(diffText, rules) {
       const files = parseDiffBrowser(diffText);
       const candidates = [];
       for (const r of rules) {
-        if (r.type === "require_test_file") {
-          const hasSrc = files.some((f) => f.path.startsWith("src/") && f.added.size > 0);
-          const hasTest = files.some((f) => f.path.startsWith("tests/") || /\.test\.|\.spec\./.test(f.path));
-          if (hasSrc && !hasTest) {
-            candidates.push({ ruleId: r.id, severity: r.severity, scope: "repo", file: files[0].path, line: null, quote: null, message: r.description });
-          }
-          continue;
-        }
+        if (!r.pattern) continue;
         const rx = new RegExp(r.pattern, "i");
         for (const f of files) {
-          for (const [ln, code] of f.added.entries()) {
+          for (const [ln, rawCode] of f.added.entries()) {
+            const code = stripLineComment(rawCode);
+            if (!code) continue;
             const m = code.match(rx);
             if (m) {
-              candidates.push({ ruleId: r.id, severity: r.severity, scope: "line", file: f.path, line: ln, quote: m[0], message: r.description });
+              candidates.push({
+                ruleId: r.id,
+                severity: r.severity,
+                scope: "line",
+                file: f.path,
+                line: ln,
+                quote: rawCode.trim(),
+                message: r.description
+              });
             }
           }
         }
       }
       candidates.push({
-        ruleId: "SEC-001",
+        ruleId: "SEC-002",
         severity: "critical",
         scope: "line",
-        file: files[0]?.path || "src/ghost.mjs",
-        line: 42,
-        quote: "sk-live-hallucinated-token",
-        message: "Simulated LLM hallucination claiming a leaked API key on line 42."
+        file: files[0]?.path || "app/routes/contributions.js",
+        line: 99,
+        quote: "db.query(`SELECT * FROM users WHERE id = ${userId}`)",
+        message: "Simulated LLM hallucination citing nonexistent line 99."
       });
 
       const fileMap = new Map(files.map((f) => [f.path, f]));
       const verified = [], blocked = [];
       for (const c of candidates) {
-        if (c.scope === "repo") {
-          verified.push({ ...c, faithfulness: 1.0 });
-          continue;
-        }
         const f = fileMap.get(c.file);
         const lineText = f?.added.get(c.line);
         if (!f || lineText === undefined || (c.quote && !lineText.includes(c.quote))) {
@@ -422,7 +450,7 @@
       return {
         verdict: hasBlock ? "BLOCK" : verified.length ? "NEEDS_HUMAN" : "APPROVE",
         filesParsed: files.map((f) => `${f.path} (+${f.added.size} lines)`),
-        faithfulness: 1.0,
+        citationFaithfulness: 1.0,
         verifiedFindings: verified,
         blockedHallucinations: blocked
       };
@@ -434,28 +462,60 @@
       .then((r) => r.json())
       .then((data) => {
         loadedRules = data.rules.rules;
+        const v2 = data.evals.models.find((m) => m.name === "diffverdict_v2_full") || data.evals.models.at(-1);
+        const base = data.evals.models[0];
+
+        document.getElementById("kpi-halluc").textContent = `${(v2.leakedHallucinationRate * 100).toFixed(1)}%`;
+        document.getElementById("kpi-halluc-sub").textContent = `Down from ${(base.leakedHallucinationRate * 100).toFixed(1)}% (${base.leakedHallucinations} leaked) in unverified regex baseline`;
+        document.getElementById("kpi-f1").textContent = v2.f1.toFixed(4);
+        document.getElementById("kpi-f1-sub").textContent = `Up from ${base.f1.toFixed(4)} regex baseline on ${v2.prCount} real commits`;
+        document.getElementById("kpi-faith").textContent = v2.meanFaithfulness.toFixed(4);
+        document.getElementById("kpi-faith-sub").textContent = `FI local score ${v2.meanFiLocalFaithfulness.toFixed(4)} (${data.evals.sdk.evaluation})`;
+        document.getElementById("kpi-blocked").textContent = `${v2.hallucinationsCaught} / ${base.leakedHallucinations}`;
+        document.getElementById("kpi-blocked-sub").textContent = `Mean review latency: ${v2.meanLatencyMs.toFixed(1)} ms`;
+
+        document.getElementById("eval-meta").innerHTML =
+          `Dataset: <code>${esc(data.evals.dataset)}</code> · SDKs: <code>${esc(data.evals.sdk.tracing)}</code>, <code>${esc(data.evals.sdk.evaluation)}</code>, <code>${esc(data.evals.sdk.astParser)}</code>`;
+
         const tbody = document.getElementById("eval-tbody");
         tbody.innerHTML = data.evals.models
           .map((m) => `<tr>
             <td><strong>${esc(m.label)}</strong></td>
             <td>${m.precision.toFixed(4)}</td>
             <td>${m.recall.toFixed(4)}</td>
-            <td>${m.f1.toFixed(4)}</td>
+            <td><strong>${m.f1.toFixed(4)}</strong></td>
             <td>${m.meanFaithfulness.toFixed(4)}</td>
+            <td>${m.meanFiLocalFaithfulness.toFixed(4)}</td>
             <td class="${m.leakedHallucinations === 0 ? "c-green" : "c-red"}">${m.leakedHallucinations} (${(m.leakedHallucinationRate * 100).toFixed(1)}%)</td>
             <td>${m.hallucinationsCaught}</td>
+            <td>${m.meanLatencyMs.toFixed(1)}</td>
           </tr>`)
           .join("");
 
+        const corpusBody = document.getElementById("corpus-tbody");
+        corpusBody.innerHTML = v2.perPr
+          .map((p) => `<tr>
+            <td><code>${esc(p.prId)}</code></td>
+            <td><a class="inline-link" href="${esc(p.url)}" target="_blank" rel="noreferrer">${esc(p.repo)}@${esc(p.sha)}</a></td>
+            <td>${esc(p.language)}</td>
+            <td>${esc(p.category)}</td>
+            <td class="${p.verdict === "BLOCK" ? "c-amber" : "c-green"}"><strong>${esc(p.verdict)}</strong></td>
+            <td>${p.tp} / ${p.fp} / ${p.fn}</td>
+            <td>${p.hallucinationsCaught}</td>
+            <td>${Number(p.latencyMs).toFixed(1)} ms</td>
+          </tr>`)
+          .join("");
+
+        const evalTagNames = (data.trace.eval_tags || []).map((t) => `${t.custom_eval_name}(${t.eval_name})`).join(", ");
         document.getElementById("trace-meta").innerHTML =
-          `Trace ID: <code>${esc(data.trace.trace_id)}</code> · Project: <code>${esc(data.trace.project_name)}</code> · Spans: <strong>${data.trace.span_count}</strong> · Schema: <code>${esc(data.trace.schema)}</code>`;
+          `SDK: <code>${esc(data.trace.sdk)}</code> · Trace ID: <code>${esc(data.trace.trace_id)}</code> · Endpoint: <code>${esc(data.trace.default_fi_endpoint)}</code> · EvalTags: <code>${esc(evalTagNames)}</code>`;
 
         const spanList = document.getElementById("span-list");
         spanList.innerHTML = data.trace.spans
           .map((s) => {
             const kind = s.attributes["fi.span.kind"] || "TOOL";
             const attrs = Object.entries(s.attributes)
-              .filter(([k]) => !k.startsWith("fi.project."))
+              .filter(([k]) => !k.startsWith("fi.project.") && k !== "diff.context")
               .map(([k, v]) => `${k}=${JSON.stringify(v)}`)
               .join(" · ");
             const eventsHtml = (s.events || [])

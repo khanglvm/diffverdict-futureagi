@@ -1,0 +1,625 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "unknown_service:node"
+            }
+          },
+          {
+            "key": "project_name",
+            "value": {
+              "stringValue": "diffverdict-pr-agent"
+            }
+          },
+          {
+            "key": "project_type",
+            "value": {
+              "stringValue": "experiment"
+            }
+          },
+          {
+            "key": "project_version_name",
+            "value": {
+              "stringValue": "v2.0.0-demo"
+            }
+          },
+          {
+            "key": "project_version_id",
+            "value": {
+              "stringValue": "cd839323-2e37-4df3-bc4a-2efa9f1580cc"
+            }
+          },
+          {
+            "key": "eval_tags",
+            "value": {
+              "stringValue": "[{\"type\":\"OBSERVATION_SPAN_TYPE\",\"value\":\"LLM\",\"eval_name\":\"groundedness\",\"config\":{},\"mapping\":{\"input\":\"input.value\",\"output\":\"output.value\",\"context\":\"diff.context\"},\"custom_eval_name\":\"diffverdict_groundedness\"},{\"type\":\"OBSERVATION_SPAN_TYPE\",\"value\":\"AGENT\",\"eval_name\":\"factual_accuracy\",\"config\":{},\"mapping\":{\"input\":\"input.value\",\"output\":\"output.value\",\"context\":\"diff.context\"},\"custom_eval_name\":\"diffverdict_factual_accuracy\"}]"
+            }
+          },
+          {
+            "key": "metadata",
+            "value": {
+              "stringValue": "{}"
+            }
+          },
+          {
+            "key": "process.runtime.version",
+            "value": {
+              "stringValue": "24.21.0"
+            }
+          },
+          {
+            "key": "process.runtime.name",
+            "value": {
+              "stringValue": "nodejs"
+            }
+          },
+          {
+            "key": "process.runtime.description",
+            "value": {
+              "stringValue": "Node.js"
+            }
+          },
+          {
+            "key": "telemetry.sdk.language",
+            "value": {
+              "stringValue": "nodejs"
+            }
+          },
+          {
+            "key": "telemetry.sdk.name",
+            "value": {
+              "stringValue": "opentelemetry"
+            }
+          },
+          {
+            "key": "telemetry.sdk.version",
+            "value": {
+              "stringValue": "2.12.2"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "@diffverdict/agent",
+            "version": "2.0.0"
+          },
+          "spans": [
+            {
+              "traceId": "8ee020b7ecd7444aa6728716bf32fc3e",
+              "spanId": "02595af89a2149c2",
+              "parentSpanId": "",
+              "name": "diffverdict.review_pr",
+              "kind": 1,
+              "startTimeUnixNano": "1798171100136000000",
+              "endTimeUnixNano": "1798171100144397875",
+              "attributes": [
+                {
+                  "key": "fi.span.kind",
+                  "value": {
+                    "stringValue": "AGENT"
+                  }
+                },
+                {
+                  "key": "fi.project.name",
+                  "value": {
+                    "stringValue": "diffverdict-pr-agent"
+                  }
+                },
+                {
+                  "key": "fi.project.type",
+                  "value": {
+                    "stringValue": "experiment"
+                  }
+                },
+                {
+                  "key": "pr.id",
+                  "value": {
+                    "stringValue": "OSS-01:OWASP/NodeGoat@c28fd67dbc"
+                  }
+                },
+                {
+                  "key": "input.value",
+                  "value": {
+                    "stringValue": "OSS-01:OWASP/NodeGoat@c28fd67dbc (879 bytes)"
+                  }
+                },
+                {
+                  "key": "agent.analyzer_mode",
+                  "value": {
+                    "stringValue": "ast"
+                  }
+                },
+                {
+                  "key": "agent.grounding_gate_enabled",
+                  "value": {
+                    "boolValue": true
+                  }
+                },
+                {
+                  "key": "agent.legacy_line_bug",
+                  "value": {
+                    "boolValue": false
+                  }
+                },
+                {
+                  "key": "output.value",
+                  "value": {
+                    "stringValue": "{\"verdict\":\"BLOCK\",\"verifiedFindings\":3,\"hallucinationsBlocked\":1}"
+                  }
+                },
+                {
+                  "key": "verdict.decision",
+                  "value": {
+                    "stringValue": "BLOCK"
+                  }
+                },
+                {
+                  "key": "eval.faithfulness",
+                  "value": {
+                    "intValue": "1"
+                  }
+                },
+                {
+                  "key": "eval.fi_local_faithfulness",
+                  "value": {
+                    "doubleValue": 0.3333
+                  }
+                },
+                {
+                  "key": "eval.total_latency_ms",
+                  "value": {
+                    "doubleValue": 27.07
+                  }
+                }
+              ],
+              "events": [],
+              "status": {
+                "code": 1,
+                "message": ""
+              }
+            },
+            {
+              "traceId": "8ee020b7ecd7444aa6728716bf32fc3e",
+              "spanId": "e0ab30d799c74a44",
+              "parentSpanId": "02595af89a2149c2",
+              "name": "tool.parse_unified_diff",
+              "kind": 1,
+              "startTimeUnixNano": "1798171100137000000",
+              "endTimeUnixNano": "1798171100137430375",
+              "attributes": [
+                {
+                  "key": "fi.span.kind",
+                  "value": {
+                    "stringValue": "TOOL"
+                  }
+                },
+                {
+                  "key": "fi.project.name",
+                  "value": {
+                    "stringValue": "diffverdict-pr-agent"
+                  }
+                },
+                {
+                  "key": "fi.project.type",
+                  "value": {
+                    "stringValue": "experiment"
+                  }
+                },
+                {
+                  "key": "diff.bytes",
+                  "value": {
+                    "intValue": "879"
+                  }
+                },
+                {
+                  "key": "diff.files_changed",
+                  "value": {
+                    "intValue": "1"
+                  }
+                },
+                {
+                  "key": "diff.added_lines",
+                  "value": {
+                    "intValue": "10"
+                  }
+                }
+              ],
+              "events": [],
+              "status": {
+                "code": 1,
+                "message": ""
+              }
+            },
+            {
+              "traceId": "8ee020b7ecd7444aa6728716bf32fc3e",
+              "spanId": "def6bceb500d49cf",
+              "parentSpanId": "02595af89a2149c2",
+              "name": "tool.recall_episodic_memory",
+              "kind": 1,
+              "startTimeUnixNano": "1798171100137000000",
+              "endTimeUnixNano": "1798171100137079500",
+              "attributes": [
+                {
+                  "key": "fi.span.kind",
+                  "value": {
+                    "stringValue": "TOOL"
+                  }
+                },
+                {
+                  "key": "fi.project.name",
+                  "value": {
+                    "stringValue": "diffverdict-pr-agent"
+                  }
+                },
+                {
+                  "key": "fi.project.type",
+                  "value": {
+                    "stringValue": "experiment"
+                  }
+                },
+                {
+                  "key": "memory.active_waivers",
+                  "value": {
+                    "intValue": "0"
+                  }
+                },
+                {
+                  "key": "memory.prior_episodes",
+                  "value": {
+                    "intValue": "0"
+                  }
+                }
+              ],
+              "events": [],
+              "status": {
+                "code": 1,
+                "message": ""
+              }
+            },
+            {
+              "traceId": "8ee020b7ecd7444aa6728716bf32fc3e",
+              "spanId": "62c170c66c0f4503",
+              "parentSpanId": "02595af89a2149c2",
+              "name": "tool.ast_static_analysis",
+              "kind": 1,
+              "startTimeUnixNano": "1798171100137000000",
+              "endTimeUnixNano": "1798171100141856834",
+              "attributes": [
+                {
+                  "key": "fi.span.kind",
+                  "value": {
+                    "stringValue": "TOOL"
+                  }
+                },
+                {
+                  "key": "fi.project.name",
+                  "value": {
+                    "stringValue": "diffverdict-pr-agent"
+                  }
+                },
+                {
+                  "key": "fi.project.type",
+                  "value": {
+                    "stringValue": "experiment"
+                  }
+                },
+                {
+                  "key": "analyzer.mode",
+                  "value": {
+                    "stringValue": "ast"
+                  }
+                },
+                {
+                  "key": "rules.count",
+                  "value": {
+                    "intValue": "9"
+                  }
+                },
+                {
+                  "key": "candidates.static_count",
+                  "value": {
+                    "intValue": "3"
+                  }
+                }
+              ],
+              "events": [],
+              "status": {
+                "code": 1,
+                "message": ""
+              }
+            },
+            {
+              "traceId": "8ee020b7ecd7444aa6728716bf32fc3e",
+              "spanId": "881408fcd59b4f62",
+              "parentSpanId": "02595af89a2149c2",
+              "name": "llm.propose_candidate_findings",
+              "kind": 1,
+              "startTimeUnixNano": "1798171100142000000",
+              "endTimeUnixNano": "1798171100142453416",
+              "attributes": [
+                {
+                  "key": "fi.span.kind",
+                  "value": {
+                    "stringValue": "LLM"
+                  }
+                },
+                {
+                  "key": "fi.project.name",
+                  "value": {
+                    "stringValue": "diffverdict-pr-agent"
+                  }
+                },
+                {
+                  "key": "fi.project.type",
+                  "value": {
+                    "stringValue": "experiment"
+                  }
+                },
+                {
+                  "key": "diff.context",
+                  "value": {
+                    "stringValue": "diff --git a/app/routes/contributions.js b/app/routes/contributions.js\nindex f3afe6e927..efccb669d2 100644\n--- a/app/routes/contributions.js\n+++ b/app/routes/contributions.js\n@@ -20,11 +20,19 @@ function ContributionsHandler(db) {\n     };\n \n     this.handleContributionsUpdate = function(req, res, next) {\n-        // Code fixed to prevent injection attacks\n+\n+        /*jslint evil: true */\n+        // Insecure use of eval() to parse inputs\n+        var preTax = eval(req.body.preTax);\n+        var afterTax = eval(req.body.afterTax);\n+        var roth = eval(req.body.roth);\n+\n+        /*\n+        //Fix for A1 -1 SSJS Injection attacks - uses alternate method to eval\n         var preTax = parseInt(req.body.preTax);\n         var afterTax = parseInt(req.body.afterTax);\n         var roth = parseInt(req.body.roth);\n-\n+        */\n         var userId = req.session.userId;\n \n \n"
+                  }
+                },
+                {
+                  "key": "input.value",
+                  "value": {
+                    "stringValue": "Review OSS-01:OWASP/NodeGoat@c28fd67dbc (1 files, +10 lines)"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "none"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "ast-deterministic-only"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.input_tokens",
+                  "value": {
+                    "intValue": "0"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.output_tokens",
+                  "value": {
+                    "intValue": "0"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.total_tokens",
+                  "value": {
+                    "intValue": "0"
+                  }
+                },
+                {
+                  "key": "gen_ai.cost.total",
+                  "value": {
+                    "intValue": "0"
+                  }
+                },
+                {
+                  "key": "output.value",
+                  "value": {
+                    "stringValue": "{\"staticCandidates\":3,\"llmCandidates\":0,\"injectedCandidates\":1}"
+                  }
+                },
+                {
+                  "key": "llm.executed",
+                  "value": {
+                    "boolValue": false
+                  }
+                },
+                {
+                  "key": "llm.latency_ms",
+                  "value": {
+                    "doubleValue": 0.005
+                  }
+                },
+                {
+                  "key": "llm.schema_valid",
+                  "value": {
+                    "boolValue": true
+                  }
+                },
+                {
+                  "key": "candidates.total",
+                  "value": {
+                    "intValue": "4"
+                  }
+                }
+              ],
+              "events": [],
+              "status": {
+                "code": 1,
+                "message": ""
+              }
+            },
+            {
+              "traceId": "8ee020b7ecd7444aa6728716bf32fc3e",
+              "spanId": "7096282ba4f149aa",
+              "parentSpanId": "02595af89a2149c2",
+              "name": "guardrail.verify_citations_and_faithfulness",
+              "kind": 1,
+              "startTimeUnixNano": "1798171100143000000",
+              "endTimeUnixNano": "1798171100144151417",
+              "attributes": [
+                {
+                  "key": "fi.span.kind",
+                  "value": {
+                    "stringValue": "GUARDRAIL"
+                  }
+                },
+                {
+                  "key": "fi.project.name",
+                  "value": {
+                    "stringValue": "diffverdict-pr-agent"
+                  }
+                },
+                {
+                  "key": "fi.project.type",
+                  "value": {
+                    "stringValue": "experiment"
+                  }
+                },
+                {
+                  "key": "guardrail.enabled",
+                  "value": {
+                    "boolValue": true
+                  }
+                },
+                {
+                  "key": "guardrail.verified_count",
+                  "value": {
+                    "intValue": "3"
+                  }
+                },
+                {
+                  "key": "guardrail.hallucinations_blocked",
+                  "value": {
+                    "intValue": "1"
+                  }
+                },
+                {
+                  "key": "guardrail.waived_count",
+                  "value": {
+                    "intValue": "0"
+                  }
+                },
+                {
+                  "key": "guardrail.human_escalations",
+                  "value": {
+                    "intValue": "0"
+                  }
+                },
+                {
+                  "key": "guardrail.fi_local_faithfulness",
+                  "value": {
+                    "doubleValue": 0.3333
+                  }
+                }
+              ],
+              "events": [
+                {
+                  "name": "hallucination_blocked",
+                  "timeUnixNano": "1798171100144120083",
+                  "attributes": [
+                    {
+                      "key": "ruleId",
+                      "value": {
+                        "stringValue": "SEC-002"
+                      }
+                    },
+                    {
+                      "key": "file",
+                      "value": {
+                        "stringValue": "app/routes/contributions.js"
+                      }
+                    },
+                    {
+                      "key": "line",
+                      "value": {
+                        "intValue": "99"
+                      }
+                    },
+                    {
+                      "key": "fiLocalFaithfulness",
+                      "value": {
+                        "intValue": "0"
+                      }
+                    },
+                    {
+                      "key": "reason",
+                      "value": {
+                        "stringValue": "Hallucinated line citation: app/routes/contributions.js:99 is not an added line in this PR diff."
+                      }
+                    }
+                  ]
+                }
+              ],
+              "status": {
+                "code": 1,
+                "message": ""
+              }
+            },
+            {
+              "traceId": "8ee020b7ecd7444aa6728716bf32fc3e",
+              "spanId": "3fbf3759b1bb42b2",
+              "parentSpanId": "02595af89a2149c2",
+              "name": "evaluator.emit_merge_verdict",
+              "kind": 1,
+              "startTimeUnixNano": "1798171100144000000",
+              "endTimeUnixNano": "1798171100144052792",
+              "attributes": [
+                {
+                  "key": "fi.span.kind",
+                  "value": {
+                    "stringValue": "EVALUATOR"
+                  }
+                },
+                {
+                  "key": "fi.project.name",
+                  "value": {
+                    "stringValue": "diffverdict-pr-agent"
+                  }
+                },
+                {
+                  "key": "fi.project.type",
+                  "value": {
+                    "stringValue": "experiment"
+                  }
+                },
+                {
+                  "key": "verdict.decision",
+                  "value": {
+                    "stringValue": "BLOCK"
+                  }
+                },
+                {
+                  "key": "eval.faithfulness",
+                  "value": {
+                    "intValue": "1"
+                  }
+                },
+                {
+                  "key": "eval.fi_local_faithfulness",
+                  "value": {
+                    "doubleValue": 0.3333
+                  }
+                },
+                {
+                  "key": "eval.cloud_executed",
+                  "value": {
+                    "boolValue": false
+                  }
+                },
+                {
+                  "key": "eval.total_latency_ms",
+                  "value": {
+                    "doubleValue": 27.07
+                  }
+                }
+              ],
+              "events": [],
+              "status": {
+                "code": 1,
+                "message": ""
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

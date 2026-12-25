@@ -9,21 +9,39 @@
       "severity": "critical",
       "description": "No hardcoded API keys, bearer tokens, or private key blocks in committed source.",
       "pattern": "(?:sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA |EC )?PRIVATE KEY-----|api[_-]?key\\s*[:=]\\s*['\"][A-Za-z0-9_\\-]{16,}['\"])",
-      "excludePaths": ["tests/", ".test.", "fixtures/"]
+      "excludePaths": ["tests/", "test/", ".test.", ".spec.", "fixtures/"]
     },
     {
       "id": "SEC-002",
       "severity": "critical",
-      "description": "No raw SQL string interpolation in query calls; use parameterized queries.",
+      "description": "No raw SQL string interpolation, concatenation, or formatted SQL variables in query/execute calls; use parameterized queries.",
       "pattern": "(?:query|execute)\\s*\\(\\s*`[^`]*(?:SELECT|INSERT|UPDATE|DELETE)[^`]*\\$\\{",
-      "excludePaths": ["tests/", ".test."]
+      "excludePaths": ["tests/", "test/", ".test.", ".spec."]
     },
     {
       "id": "SEC-003",
       "severity": "high",
-      "description": "No dynamic eval(), new Function(), or unsanitized innerHTML assignments.",
+      "description": "No dynamic eval(), exec(), new Function(), vm.runInNewContext(), or unsanitized innerHTML/dangerouslySetInnerHTML assignments.",
       "pattern": "(?:\\beval\\s*\\(|\\bnew\\s+Function\\s*\\(|\\.innerHTML\\s*=)",
-      "excludePaths": ["tests/", ".test."]
+      "excludePaths": ["tests/", "test/", ".test.", ".spec."]
+    },
+    {
+      "id": "SEC-004",
+      "severity": "critical",
+      "description": "No OS command injection via dynamic child_process.exec(), spawn(shell:true), os.system(), or subprocess(shell=True).",
+      "excludePaths": ["tests/", "test/", ".test.", ".spec."]
+    },
+    {
+      "id": "SEC-005",
+      "severity": "critical",
+      "description": "No unsafe deserialization (node-serialize, pickle.load/loads, yaml.load without SafeLoader) or XML XXE (noent: true).",
+      "excludePaths": ["tests/", "test/", ".test.", ".spec."]
+    },
+    {
+      "id": "SEC-006",
+      "severity": "high",
+      "description": "No unvalidated user-controlled SSRF outbound requests or disabled TLS certificate validation (rejectUnauthorized: false / verify=False).",
+      "excludePaths": ["tests/", "test/", ".test.", ".spec."]
     },
     {
       "id": "REL-001",
@@ -31,14 +49,14 @@
       "description": "No debug console.log calls left in production src/ files; use structured logger.",
       "pattern": "\\bconsole\\.log\\s*\\(",
       "includePaths": ["src/"],
-      "excludePaths": ["src/cli.mjs", "tests/", ".test."]
+      "excludePaths": ["src/cli.mjs", "tests/", "test/", ".test.", ".spec."]
     },
     {
       "id": "REL-002",
       "severity": "high",
       "description": "No empty catch blocks that silently swallow runtime errors.",
       "pattern": "catch\\s*(?:\\([^)]*\\))?\\s*\\{\\s*\\}",
-      "excludePaths": ["tests/", ".test."]
+      "excludePaths": ["tests/", "test/", ".test.", ".spec."]
     },
     {
       "id": "ARCH-001",

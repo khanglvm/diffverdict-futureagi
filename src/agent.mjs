@@ -1,124 +1,21 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { parseUnifiedDiff } from "./diff-parser.mjs";
-import { evaluateFindingFaithfulness } from "./evaluator.mjs";
+import { runAstStaticAnalysis } from "./ast-analyzer.mjs";
+import { runLegacyRegexProposal } from "./legacy-regex.mjs";
+import { runLlmReviewPass } from "./llm-provider.mjs";
+import { evaluateFindingFaithfulness, runFutureAgiCloudGroundedness } from "./evaluator.mjs";
 import { EpisodicMemoryStore } from "./memory.mjs";
-import { TraceAIRecorder } from "./tracer.mjs";
+import { TraceAIRecorder, FISpanKind, SemanticConventions, ProjectType } from "./tracer.mjs";
 
 export function loadTeamRules(configPath = ".diffverdict.json") {
   const raw = fs.readFileSync(configPath, "utf8");
   return JSON.parse(raw);
 }
 
-function matchesPathFilters(filePath, rule) {
-  if (Array.isArray(rule.includePaths) && rule.includePaths.length > 0) {
-    if (!rule.includePaths.some((p) => filePath.includes(p))) return false;
-  }
-  if (Array.isArray(rule.excludePaths) && rule.excludePaths.length > 0) {
-    if (rule.excludePaths.some((p) => filePath.includes(p))) return false;
-  }
-  return true;
-}
-
 /**
- * Deterministic rule scanner over parsed diff hunks.
- */
-function runDeterministicRuleProposal(parsedFiles, rulesConfig) {
-  const candidates = [];
-  for (const rule of rulesConfig.rules) {
-    if (rule.type === "require_test_file") {
-      if (!rulesConfig.requireTestsForSrcChanges) continue;
-      const srcFiles = parsedFiles.filter(
-        (f) => f.newPath.startsWith("src/") && f.addedLines.size > 0
-      );
-      const hasTest = parsedFiles.some(
-        (f) => f.newPath.startsWith("tests/") || /\.test\.|\.spec\./.test(f.newPath)
-      );
-      if (srcFiles.length > 0 && !hasTest) {
-        candidates.push({
-          ruleId: rule.id,
-          severity: rule.severity,
-          scope: "repo",
-          file: srcFiles[0].newPath,
-          line: null,
-          quote: null,
-          message: rule.description,
-          confidence: 0.95,
-          source: "rule-engine"
-        });
-      }
-      continue;
-    }
-
-    const regex = new RegExp(rule.pattern, "i");
-    for (const file of parsedFiles) {
-      if (!matchesPathFilters(file.newPath, rule)) continue;
-      for (const [lineNo, content] of file.addedLines.entries()) {
-        const match = content.match(regex);
-        if (match) {
-          candidates.push({
-            ruleId: rule.id,
-            severity: rule.severity,
-            scope: "line",
-            file: file.newPath,
-            line: lineNo,
-            quote: match[0],
-            message: `${rule.description} Found '${match[0].slice(0, 40)}'.`,
-            confidence: 0.96,
-            source: "rule-engine"
-          });
-        }
-      }
-    }
-  }
-  return candidates;
-}
-
-/**
- * Optional OpenAI-compatible LLM proposal step (activates only when LLM_API_KEY is provided).
- */
-async function runOptionalLlmProposal(diffText, rulesConfig) {
-  const apiKey = process.env.LLM_API_KEY || process.env.OPENAI_API_KEY;
-  if (!apiKey) return [];
-  const baseUrl = (process.env.LLM_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
-  const model = process.env.LLM_MODEL || "gpt-4o-mini";
-  const prompt = [
-    "Review this unified git diff strictly against the team rules below.",
-    "Return JSON: {\"findings\": [{\"ruleId\", \"severity\", \"scope\": \"line\", \"file\", \"line\", \"quote\", \"message\", \"confidence\"}]}.",
-    "Rules:",
-    JSON.stringify(rulesConfig.rules.map((r) => ({ id: r.id, severity: r.severity, description: r.description }))),
-    "Diff:",
-    diffText.slice(0, 8000)
-  ].join("\n");
-
-  try {
-    const res = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${apiKey}`
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0,
-        response_format: { type: "json_object" },
-        messages: [{ role: "user", content: prompt }]
-      })
-    });
-    if (!res.ok) return [];
-    const data = await res.json();
-    const content = data?.choices?.[0]?.message?.content || "{}";
-    const parsed = JSON.parse(content);
-    return Array.isArray(parsed.findings)
-      ? parsed.findings.map((f) => ({ ...f, source: `llm:${model}` }))
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-/**
- * Execute a full traced, grounded PR review & merge-gate run.
+ * Execute a full traced, grounded PR review and merge-gate run.
  */
 export async function reviewPullRequest({
   prId = "PR-local",
@@ -126,15 +23,31 @@ export async function reviewPullRequest({
   rulesConfig,
   memoryStore = null,
   injectedProposals = [],
+  analyzerMode = "ast",
+  llmConfig = null,
   enableGroundingGate = true,
+  enableCloudEval = false,
   buggyLegacyLineTracking = false,
-  projectName = "diffverdict-pr-agent"
+  projectName = "diffverdict-pr-agent",
+  projectType = ProjectType.OBSERVE,
+  projectVersionName = "v2.0.0",
+  otlpEndpoint = null
 }) {
-  const tracer = new TraceAIRecorder({ projectName, projectType: "OBSERVE" });
+  const runStartMs = performance.now();
+
+  const tracer = new TraceAIRecorder({
+    projectName,
+    projectType,
+    projectVersionName,
+    otlpEndpoint
+  });
+
   const rootSpan = tracer.startSpan("diffverdict.review_pr", {
-    kind: "AGENT",
+    kind: FISpanKind.AGENT,
     attributes: {
       "pr.id": prId,
+      [SemanticConventions.INPUT_VALUE]: `${prId} (${Buffer.byteLength(diffText || "", "utf8")} bytes)`,
+      "agent.analyzer_mode": analyzerMode,
       "agent.grounding_gate_enabled": enableGroundingGate,
       "agent.legacy_line_bug": buggyLegacyLineTracking
     }
@@ -142,49 +55,88 @@ export async function reviewPullRequest({
 
   // Step 1: Parse unified git diff
   const parseSpan = tracer.startSpan("tool.parse_unified_diff", {
-    kind: "TOOL",
-    parentSpanId: rootSpan.spanId,
+    kind: FISpanKind.TOOL,
+    parentContext: rootSpan.context,
     attributes: { "diff.bytes": Buffer.byteLength(diffText || "", "utf8") }
   });
   const parsedFiles = parseUnifiedDiff(diffText, { buggyLegacyLineTracking });
   const totalAddedLines = parsedFiles.reduce((acc, f) => acc + f.addedLines.size, 0);
-  parseSpan.setAttribute("diff.files_changed", parsedFiles.length);
-  parseSpan.setAttribute("diff.added_lines", totalAddedLines);
+  parseSpan.setAttributes({
+    "diff.files_changed": parsedFiles.length,
+    "diff.added_lines": totalAddedLines
+  });
   parseSpan.end();
 
-  // Step 2: Load episodic waivers from memory
+  // Step 2: Load episodic waivers from crash-safe memory
   const memSpan = tracer.startSpan("tool.recall_episodic_memory", {
-    kind: "TOOL",
-    parentSpanId: rootSpan.spanId
+    kind: FISpanKind.TOOL,
+    parentContext: rootSpan.context
   });
-  const memory = memoryStore || new EpisodicMemoryStore("/Volumes/Bulk/tmp/.diffverdict-ephemeral-mem.json");
+  const ephemeralMemPath = path.join(os.tmpdir(), "diffverdict-ephemeral-mem.json");
+  const memory = memoryStore || new EpisodicMemoryStore(ephemeralMemPath);
   const memSummary = memory.getSummary();
-  memSpan.setAttribute("memory.active_waivers", memSummary.activeWaivers);
-  memSpan.setAttribute("memory.prior_episodes", memSummary.totalEpisodes);
+  memSpan.setAttributes({
+    "memory.active_waivers": memSummary.activeWaivers,
+    "memory.prior_episodes": memSummary.totalEpisodes
+  });
   memSpan.end();
 
-  // Step 3: Propose candidate findings (deterministic rules + optional LLM + benchmark LLM candidates)
-  const propSpan = tracer.startSpan("llm.propose_candidate_findings", {
-    kind: "LLM",
-    parentSpanId: rootSpan.spanId,
-    attributes: { "rules.count": rulesConfig.rules.length }
+  // Step 3: Compiler-backed AST & structural static analysis (or legacy regex for ablation)
+  const staticSpan = tracer.startSpan("tool.ast_static_analysis", {
+    kind: FISpanKind.TOOL,
+    parentContext: rootSpan.context,
+    attributes: {
+      "analyzer.mode": analyzerMode,
+      "rules.count": rulesConfig.rules.length
+    }
   });
-  const ruleFindings = runDeterministicRuleProposal(parsedFiles, rulesConfig);
-  const llmFindings = await runOptionalLlmProposal(diffText, rulesConfig);
-  const rawCandidates = [...ruleFindings, ...llmFindings, ...injectedProposals];
-  propSpan.setAttribute("candidates.total", rawCandidates.length);
-  propSpan.setAttribute("candidates.rule_engine", ruleFindings.length);
-  propSpan.setAttribute("candidates.llm_or_external", llmFindings.length + injectedProposals.length);
-  propSpan.end();
+  const staticFindings =
+    analyzerMode === "legacy-regex"
+      ? runLegacyRegexProposal(parsedFiles, rulesConfig)
+      : runAstStaticAnalysis(parsedFiles, rulesConfig);
+  staticSpan.setAttribute("candidates.static_count", staticFindings.length);
+  staticSpan.end();
 
-  // Step 4: Future AGI Grounding & Faithfulness Guardrail
+  // Step 4: Pluggable LLM review pass (OpenAI-compatible / Gemini / Ollama / deterministic fallback)
+  const llmSpan = tracer.startSpan("llm.propose_candidate_findings", {
+    kind: FISpanKind.LLM,
+    parentContext: rootSpan.context,
+    attributes: {
+      "diff.context": String(diffText || "").slice(0, 2000),
+      [SemanticConventions.INPUT_VALUE]: `Review ${prId} (${parsedFiles.length} files, +${totalAddedLines} lines)`
+    }
+  });
+  const llmResult = await runLlmReviewPass({ diffText, rulesConfig, llmConfig });
+  const rawCandidates = [...staticFindings, ...llmResult.findings, ...injectedProposals];
+  llmSpan.setAttributes({
+    [SemanticConventions.GEN_AI_PROVIDER_NAME]: llmResult.provider,
+    [SemanticConventions.GEN_AI_REQUEST_MODEL]: llmResult.model,
+    [SemanticConventions.GEN_AI_USAGE_INPUT_TOKENS]: llmResult.inputTokens,
+    [SemanticConventions.GEN_AI_USAGE_OUTPUT_TOKENS]: llmResult.outputTokens,
+    [SemanticConventions.GEN_AI_USAGE_TOTAL_TOKENS]: llmResult.totalTokens,
+    [SemanticConventions.GEN_AI_COST_TOTAL]: llmResult.estimatedCostUsd,
+    [SemanticConventions.OUTPUT_VALUE]: JSON.stringify({
+      staticCandidates: staticFindings.length,
+      llmCandidates: llmResult.findings.length,
+      injectedCandidates: injectedProposals.length
+    }),
+    "llm.executed": llmResult.executed,
+    "llm.latency_ms": llmResult.latencyMs,
+    "llm.schema_valid": llmResult.schemaValid,
+    "candidates.total": rawCandidates.length
+  });
+  if (llmResult.error) {
+    llmSpan.addEvent("llm_provider_fallback", { error: llmResult.error, provider: llmResult.provider });
+  }
+  llmSpan.end();
+
+  // Step 5: Future AGI Grounding & Faithfulness Guardrail
   const guardSpan = tracer.startSpan("guardrail.verify_citations_and_faithfulness", {
-    kind: "GUARDRAIL",
-    parentSpanId: rootSpan.spanId,
+    kind: FISpanKind.GUARDRAIL,
+    parentContext: rootSpan.context,
     attributes: { "guardrail.enabled": enableGroundingGate }
   });
 
-  // Always ground against an accurate reference parse when validating citations!
   const canonicalFiles = buggyLegacyLineTracking
     ? parseUnifiedDiff(diffText, { buggyLegacyLineTracking: false })
     : parsedFiles;
@@ -200,6 +152,26 @@ export async function reviewPullRequest({
     if (seenKeys.has(dedupeKey)) continue;
     seenKeys.add(dedupeKey);
 
+    const evalRes = evaluateFindingFaithfulness(cand, canonicalFiles);
+
+    if (enableGroundingGate && !evalRes.faithful) {
+      rejectedHallucinations.push({
+        ...cand,
+        faithfulnessScore: evalRes.score,
+        fiLocalFaithfulness: evalRes.fiLocalFaithfulness,
+        fiLocalGroundedness: evalRes.fiLocalGroundedness,
+        rejectionReason: evalRes.reason
+      });
+      guardSpan.addEvent("hallucination_blocked", {
+        ruleId: cand.ruleId,
+        file: cand.file,
+        line: cand.line ?? -1,
+        fiLocalFaithfulness: evalRes.fiLocalFaithfulness,
+        reason: evalRes.reason
+      });
+      continue;
+    }
+
     const waiver = memory.findWaiver(cand.ruleId, cand.file);
     if (waiver) {
       waivedFindings.push({ ...cand, waiver });
@@ -207,26 +179,12 @@ export async function reviewPullRequest({
       continue;
     }
 
-    const evalRes = evaluateFindingFaithfulness(cand, canonicalFiles);
-
-    if (enableGroundingGate && !evalRes.faithful) {
-      rejectedHallucinations.push({
-        ...cand,
-        faithfulnessScore: evalRes.score,
-        rejectionReason: evalRes.reason
-      });
-      guardSpan.addEvent("hallucination_blocked", {
-        ruleId: cand.ruleId,
-        file: cand.file,
-        line: cand.line ?? -1,
-        reason: evalRes.reason
-      });
-      continue;
-    }
-
     const enriched = {
       ...cand,
       faithfulnessScore: evalRes.score,
+      fiLocalFaithfulness: evalRes.fiLocalFaithfulness,
+      fiLocalGroundedness: evalRes.fiLocalGroundedness,
+      fiEvalMode: evalRes.fiEvalMode,
       evidenceHash: evalRes.evidenceHash,
       verificationNote: evalRes.reason,
       isHallucinated: !evalRes.faithful
@@ -234,23 +192,40 @@ export async function reviewPullRequest({
 
     if ((cand.confidence ?? 1.0) < (rulesConfig.humanApprovalConfidenceThreshold ?? 0.8)) {
       humanEscalations.push(enriched);
-      guardSpan.addEvent("escalated_to_human", { ruleId: cand.ruleId, confidence: cand.confidence });
+      guardSpan.addEvent("escalated_to_human", {
+        ruleId: cand.ruleId,
+        confidence: cand.confidence
+      });
     } else {
       verifiedFindings.push(enriched);
     }
   }
 
-  guardSpan.setAttribute("guardrail.verified_count", verifiedFindings.length);
-  guardSpan.setAttribute("guardrail.hallucinations_blocked", rejectedHallucinations.length);
-  guardSpan.setAttribute("guardrail.waived_count", waivedFindings.length);
-  guardSpan.setAttribute("guardrail.human_escalations", humanEscalations.length);
+  const meanFiLocalFaithfulness =
+    verifiedFindings.length === 0
+      ? 1.0
+      : Number(
+          (
+            verifiedFindings.reduce((s, f) => s + (f.fiLocalFaithfulness ?? 1.0), 0) /
+            verifiedFindings.length
+          ).toFixed(4)
+        );
+
+  guardSpan.setAttributes({
+    "guardrail.verified_count": verifiedFindings.length,
+    "guardrail.hallucinations_blocked": rejectedHallucinations.length,
+    "guardrail.waived_count": waivedFindings.length,
+    "guardrail.human_escalations": humanEscalations.length,
+    "guardrail.fi_local_faithfulness": meanFiLocalFaithfulness
+  });
   guardSpan.end();
 
-  // Step 5: Compute merge gate verdict
+  // Step 6: Compute merge gate verdict + optional live Future AGI Cloud Groundedness check
   const evalSpan = tracer.startSpan("evaluator.emit_merge_verdict", {
-    kind: "EVALUATOR",
-    parentSpanId: rootSpan.spanId
+    kind: FISpanKind.EVALUATOR,
+    parentContext: rootSpan.context
   });
+
   const hasBlocking = verifiedFindings.some((f) =>
     ["critical", "high"].includes(String(f.severity || "").toLowerCase())
   );
@@ -271,11 +246,27 @@ export async function reviewPullRequest({
           ).toFixed(4)
         );
 
-  evalSpan.setAttribute("verdict.decision", verdict);
-  evalSpan.setAttribute("eval.faithfulness", meanFaithfulness);
+  let cloudEvalStatus = { executed: false, reason: "disabled_or_no_fi_keys" };
+  if (enableCloudEval && verifiedFindings.length > 0) {
+    cloudEvalStatus = await runFutureAgiCloudGroundedness({
+      query: `Audit merge verdict ${verdict} for ${prId}`,
+      response: verifiedFindings.map((f) => `${f.ruleId} ${f.file}:${f.line} ${f.quote} - ${f.message}`).join("\n"),
+      context: String(diffText || "").slice(0, 4000)
+    });
+  }
+
+  const totalLatencyMs = Number((performance.now() - runStartMs).toFixed(3));
+
+  evalSpan.setAttributes({
+    "verdict.decision": verdict,
+    "eval.faithfulness": meanFaithfulness,
+    "eval.fi_local_faithfulness": meanFiLocalFaithfulness,
+    "eval.cloud_executed": Boolean(cloudEvalStatus.executed),
+    "eval.total_latency_ms": totalLatencyMs
+  });
   evalSpan.end();
 
-  // Step 6: Record episode in crash-safe memory
+  // Step 7: Record episode in crash-safe memory
   if (memoryStore) {
     memoryStore.recordEpisode({
       prId,
@@ -284,15 +275,28 @@ export async function reviewPullRequest({
       verifiedCount: verifiedFindings.length,
       hallucinationsBlocked: rejectedHallucinations.length,
       faithfulness: meanFaithfulness,
+      fiLocalFaithfulness: meanFiLocalFaithfulness,
       traceId: tracer.traceId
     });
   }
 
-  rootSpan.setAttribute("verdict.decision", verdict);
-  rootSpan.setAttribute("eval.faithfulness", meanFaithfulness);
+  rootSpan.setAttributes({
+    [SemanticConventions.OUTPUT_VALUE]: JSON.stringify({
+      verdict,
+      verifiedFindings: verifiedFindings.length,
+      hallucinationsBlocked: rejectedHallucinations.length
+    }),
+    "verdict.decision": verdict,
+    "eval.faithfulness": meanFaithfulness,
+    "eval.fi_local_faithfulness": meanFiLocalFaithfulness,
+    "eval.total_latency_ms": totalLatencyMs
+  });
   rootSpan.end();
 
-  const otlpStatus = await tracer.flushToFutureAGI();
+  const otlpStatus = await tracer.flush();
+  const traceJson = tracer.toJSON();
+  const otlpTrace = tracer.toOTLP();
+  await tracer.shutdown();
 
   return {
     prId,
@@ -304,7 +308,23 @@ export async function reviewPullRequest({
     waivedFindings,
     humanEscalations,
     faithfulness: meanFaithfulness,
-    trace: tracer.toJSON(),
+    fiLocalFaithfulness: meanFiLocalFaithfulness,
+    cloudEvalStatus,
+    llmMetrics: {
+      provider: llmResult.provider,
+      model: llmResult.model,
+      executed: llmResult.executed,
+      inputTokens: llmResult.inputTokens,
+      outputTokens: llmResult.outputTokens,
+      totalTokens: llmResult.totalTokens,
+      estimatedCostUsd: llmResult.estimatedCostUsd,
+      latencyMs: llmResult.latencyMs,
+      schemaValid: llmResult.schemaValid,
+      error: llmResult.error
+    },
+    latencyMs: totalLatencyMs,
+    trace: traceJson,
+    otlpTrace,
     otlpStatus
   };
 }

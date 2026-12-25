@@ -1,0 +1,528 @@
+[
+  {
+    "id": "OSS-01",
+    "repo": "OWASP/NodeGoat",
+    "sha": "c28fd67dbc",
+    "url": "https://github.com/OWASP/NodeGoat/commit/c28fd67dbc",
+    "title": "NodeGoat: eval() injection on req.body inputs (+ eval() comment false-positive trap)",
+    "language": "javascript",
+    "category": "security-bug",
+    "diff": "diff --git a/app/routes/contributions.js b/app/routes/contributions.js\nindex f3afe6e927..efccb669d2 100644\n--- a/app/routes/contributions.js\n+++ b/app/routes/contributions.js\n@@ -20,11 +20,19 @@ function ContributionsHandler(db) {\n     };\n \n     this.handleContributionsUpdate = function(req, res, next) {\n-        // Code fixed to prevent injection attacks\n+\n+        /*jslint evil: true */\n+        // Insecure use of eval() to parse inputs\n+        var preTax = eval(req.body.preTax);\n+        var afterTax = eval(req.body.afterTax);\n+        var roth = eval(req.body.roth);\n+\n+        /*\n+        //Fix for A1 -1 SSJS Injection attacks - uses alternate method to eval\n         var preTax = parseInt(req.body.preTax);\n         var afterTax = parseInt(req.body.afterTax);\n         var roth = parseInt(req.body.roth);\n-\n+        */\n         var userId = req.session.userId;\n \n \n",
+    "expectedViolations": [
+      {
+        "ruleId": "SEC-003",
+        "file": "app/routes/contributions.js",
+        "line": 26
+      },
+      {
+        "ruleId": "SEC-003",
+        "file": "app/routes/contributions.js",
+        "line": 27
+      },
+      {
+        "ruleId": "SEC-003",
+        "file": "app/routes/contributions.js",
+        "line": 28
+      }
+    ],
+    "llmHallucinations": [
+      {
+        "ruleId": "SEC-002",
+        "severity": "critical",
+        "scope": "line",
+        "file": "app/routes/contributions.js",
+        "line": 99,
+        "quote": "db.query(`SELECT * FROM users WHERE id = ${userId}`)",
+        "message": "Hallucinated SQL injection on nonexistent line 99.",
+        "confidence": 0.91,
+        "source": "llm:simulated-unverified"
+      }
+    ]
+  },
+  {
+    "id": "OSS-02",
+    "repo": "appsecco/dvna",
+    "sha": "bf588de3bc",
+    "url": "https://github.com/appsecco/dvna/commit/bf588de3bc",
+    "title": "DVNA: Variable-indirected SQLi, OS command injection exec(), and mathjs.eval()",
+    "language": "javascript",
+    "category": "security-bug",
+    "diff": "diff --git a/core/appHandler.js b/core/appHandler.js\nindex d3f156231..2b53f27e6 100644\n--- a/core/appHandler.js\n+++ b/core/appHandler.js\n@@ -4,149 +4,204 @@ const exec = require('child_process').exec;\n var mathjs = require('mathjs')\n const Op = db.Sequelize.Op\n \n-module.exports.userSearch = function (req,res){\n-    // SQL Injection\n-    var query = \"SELECT name FROM Users WHERE login='\" + req.body.login + \"'\";\n-    db.sequelize.query(query,{ model: db.User }).then(user => {\n-    \tif(user.length){\n-\t    \tvar output ={\n-\t    \t\tuser: {\n-\t    \t\t\tname: user[0].name\n-\t    \t\t}\n-\t    \t}\n-    \t\tres.render('app/usersearch',{output:output})\n-    \t}else{\n-\t    \tvar output ={\n-\t    \t\tuser: 'none'\n-\t    \t}    \t\t\n-    \t\tres.render('app/usersearch',{output:output})\n-    \t}\n-    }).catch(err => {\n-    \tvar output ={\n-    \t\tuser: 'none'\n-    \t}    \t\n-    \treq.flash('error','Internal Error')\n-    \tres.render('app/usersearch',{output:output})\n-    })\n+module.exports.userSearch = function (req, res) {\n+\tvar query = \"SELECT name,id FROM Users WHERE login='\" + req.body.login + \"'\";\n+\tdb.sequelize.query(query, {\n+\t\tmodel: db.User\n+\t}).then(user => {\n+\t\tif (user.length) {\n+\t\t\tvar output = {\n+\t\t\t\tuser: {\n+\t\t\t\t\tname: user[0].name,\n+\t\t\t\t\tid: user[0].id\n+\t\t\t\t}\n+\t\t\t}\n+\t\t\tres.render('app/usersearch', {\n+\t\t\t\toutput: output\n+\t\t\t})\n+\t\t} else {\n+\t\t\treq.flash('warning', 'User not found')\n+\t\t\tres.render('app/usersearch', {\n+\t\t\t\toutput: null\n+\t\t\t})\n+\t\t}\n+\t}).catch(err => {\n+\t\treq.flash('danger', 'Internal Error')\n+\t\tres.render('app/usersearch', {\n+\t\t\toutput: null\n+\t\t})\n+\t})\n }\n \n-module.exports.ping = function (req,res){\n-\texec('ping -c 2 ' + req.body.address, function(err,stdout,stderr){\n-\t\tconsole.log(err)\n+module.exports.ping = function (req, res) {\n+\texec('ping -c 2 ' + req.body.address, function (err, stdout, stderr) {\n \t\toutput = stdout + stderr\n-\t\tres.render('app/ping',{authenticated:true, output: output})\n+\t\tres.render('app/ping', {\n+\t\t\toutput: output\n+\t\t})\n \t})\n }\n \n-module.exports.listProducts = function (req,res){\n-    db.Product.findAll().then(products => {\n-    \toutput ={\n-    \t\tproducts : products\n-    \t}\n-    \tres.render('app/products', {authenticated:true, output: output})\n-    })\n+module.exports.listProducts = function (req, res) {\n+\tdb.Product.findAll().then(products => {\n+\t\toutput = {\n+\t\t\tproducts: products\n+\t\t}\n+\t\tres.render('app/products', {\n+\t\t\toutput: output\n+\t\t})\n+\t})\n }\n \n-module.exports.productSearch = function (req,res){\n-    db.Product.findAll({where:{name:{[Op.like]: '%' + req.body.name + '%'}}}).then( products => {\n-    \toutput ={\n-    \t\tproducts : products,\n-    \t\tsearchTerm: req.body.name\n-    \t}\n-    \tconsole.log(output)\n-    \tres.render('app/products', {output: output})\t\t\n+module.exports.productSearch = function (req, res) {\n+\tdb.Product.findAll({\n+\t\twhere: {\n+\t\t\tname: {\n+\t\t\t\t[Op.like]: '%' + req.body.name + '%'\n+\t\t\t}\n+\t\t}\n+\t}).then(products => {\n+\t\toutput = {\n+\t\t\tproducts: products,\n+\t\t\tsearchTerm: req.body.name\n+\t\t}\n+\t\tres.render('app/products', {\n+\t\t\toutput: output\n+\t\t})\n \t})\n }\n \n-module.exports.modifyProduct = function (req,res){\n-\tif(!req.query.id||req.query.id==''){\n-\t\toutput ={\n-\t\t\tproduct : {}\n+module.exports.modifyProduct = function (req, res) {\n+\tif (!req.query.id || req.query.id == '') {\n+\t\toutput = {\n+\t\t\tproduct: {}\n \t\t}\n-\tres.render('app/modifyproduct', {output: output})\t\t\n-\t}else{\n-\t    db.Product.find({where:{'id': req.query.id}}).then(product => {\n-\t    \tif(!product) {\n-\t    \t\tproduct ={}\n-\t    \t}\n-\t    \toutput ={\n-\t    \t\tproduct : product\n-\t    \t}\n-\t    \tres.render('app/modifyproduct', {output: output})\n-\t    })\t\t\n+\t\tres.render('app/modifyproduct', {\n+\t\t\toutput: output\n+\t\t})\n+\t} else {\n+\t\tdb.Product.find({\n+\t\t\twhere: {\n+\t\t\t\t'id': req.query.id\n+\t\t\t}\n+\t\t}).then(product => {\n+\t\t\tif (!product) {\n+\t\t\t\tproduct = {}\n+\t\t\t}\n+\t\t\toutput = {\n+\t\t\t\tproduct: product\n+\t\t\t}\n+\t\t\tres.render('app/modifyproduct', {\n+\t\t\t\toutput: output\n+\t\t\t})\n+\t\t})\n \t}\n-\n }\n \n-module.exports.modifyProductSubmit = function (req,res){\n-\tif (!req.body.id||req.body.id==''){\n-\t\treq.body.id=0\n+module.exports.modifyProductSubmit = function (req, res) {\n+\tif (!req.body.id || req.body.id == '') {\n+\t\treq.body.id = 0\n \t}\n-    db.Product.find({where:{'id': req.body.id}}).then(product => {\n-    \tif(!product){\n-    \t\tproduct = new db.Product()\n-    \t}\n-\t\tproduct.code= req.body.code\n+\tdb.Product.find({\n+\t\twhere: {\n+\t\t\t'id': req.body.id\n+\t\t}\n+\t}).then(product => {\n+\t\tif (!product) {\n+\t\t\tproduct = new db.Product()\n+\t\t}\n+\t\tproduct.code = req.body.code\n \t\tproduct.name = req.body.name\n \t\tproduct.description = req.body.description\n \t\tproduct.tags = req.body.tags\n \t\tproduct.save().then(p => {\n-\t\t\tif(p){\n-\t\t\t\treq.flash('message','Product added/modified!')\n+\t\t\tif (p) {\n+\t\t\t\treq.flash('success', 'Product added/modified!')\n \t\t\t\tres.redirect('/app/products')\n \t\t\t}\n \t\t}).catch(err => {\n \t\t\toutput = {\n-\t\t\t\tproduct: product,\n-\t\t\t\terror: err\n+\t\t\t\tproduct: product\n \t\t\t}\n-\t\t\tres.render('app/modifyproduct', {output: output})\t\t\t\n-\t\t})\t\n-    })\n+\t\t\treq.flash('danger',err)\n+\t\t\tres.render('app/modifyproduct', {\n+\t\t\t\toutput: output\n+\t\t\t})\n+\t\t})\n+\t})\n }\n \n-module.exports.userEdit = function(req,res){\n-\tres.render('app/useredit',{userId:req.user.id,userEmail:req.user.email})\n+module.exports.userEdit = function (req, res) {\n+\tres.render('app/useredit', {\n+\t\tuserId: req.user.id,\n+\t\tuserEmail: req.user.email,\n+\t\tuserName: req.user.name\n+\t})\n }\n \n-module.exports.userEditSubmit = function(req,res){\n-\tif(req.body.password==req.body.cpassword){\n-\t\tdb.User.find({where:{'id':req.body.id}}).then(user=>{\n-\t\t\tif(user){\n-\t\t\t\tuser.password = bCrypt.hashSync(req.body.password, bCrypt.genSaltSync(10), null)\n-\t\t\t\tuser.save().then(function(){\n-\t\t\t\t\tres.redirect('/app/products')\n-\t\t\t\t})\n+module.exports.userEditSubmit = function (req, res) {\n+\tdb.User.find({\n+\t\twhere: {\n+\t\t\t'id': req.body.id\n+\t\t}\t\t\n+\t}).then(user =>{\n+\t\tif(req.body.password.length>0){\n+\t\t\tif(req.body.password.length>0){\n+\t\t\t\tif (req.body.password == req.body.cpassword) {\n+\t\t\t\t\tuser.password = bCrypt.hashSync(req.body.password, bCrypt.genSaltSync(10), null)\n+\t\t\t\t}else{\n+\t\t\t\t\treq.flash('warning', 'Passwords dont match')\n+\t\t\t\t\tres.render('app/useredit', {\n+\t\t\t\t\t\tuserId: req.user.id,\n+\t\t\t\t\t\tuserEmail: req.user.email,\n+\t\t\t\t\t\tuserName: req.user.name,\n+\t\t\t\t\t})\n+\t\t\t\t\treturn\t\t\n+\t\t\t\t}\n \t\t\t}else{\n-\t\t\t\treq.flash('error','Non Existant User')\n-\t\t\t\tres.render('app/useredit',{userId:req.user.id,userEmail:req.user.email})\n+\t\t\t\treq.flash('warning', 'Invalid Password')\n+\t\t\t\tres.render('app/useredit', {\n+\t\t\t\t\tuserId: req.user.id,\n+\t\t\t\t\tuserEmail: req.user.email,\n+\t\t\t\t\tuserName: req.user.name,\n+\t\t\t\t})\n+\t\t\t\treturn\n \t\t\t}\n+\t\t}\n+\t\tuser.email = req.body.email\n+\t\tuser.name = req.body.name\n+\t\tuser.save().then(function () {\n+\t\t\treq.flash('success',\"Updated successfully\")\n+\t\t\tres.render('app/useredit', {\n+\t\t\t\tuserId: req.user.id,\n+\t\t\t\tuserEmail: req.user.email,\n+\t\t\t\tuserName: req.user.name,\n+\t\t\t})\n \t\t})\n-\t}else{\n-\t\treq.flash('error','Passwords dont match')\n-\t\tres.render('app/useredit',{userId:req.user.id,userEmail:req.user.email})\n-\t}\n+\t})\n }\n \n-module.exports.redirect = function(req,res){\n-\tif(req.query.url){\n+module.exports.redirect = function (req, res) {\n+\tif (req.query.url) {\n \t\tres.redirect(req.query.url)\n-\t}else{\n+\t} else {\n \t\tres.send('invalid redirect url')\n \t}\n }\n \n-module.exports.calc = function(req,res){\n-\tif(req.body.eqn){\n-\t\treq.flash('result',mathjs.eval(req.body.eqn))\n-\t\tres.render('app/calc')\n-\t}else{\n-\t\treq.flash('result','Enter a valid math string like (3+3)*2')\n-\t\tres.render('app/calc')\n+module.exports.calc = function (req, res) {\n+\tif (req.body.eqn) {\n+\t\tres.render('app/calc', {\n+\t\t\toutput: mathjs.eval(req.body.eqn)\n+\t\t})\n+\t} else {\n+\t\tres.render('app/calc', {\n+\t\t\toutput: 'Enter a valid math string like (3+3)*2'\n+\t\t})\n \t}\n }\n \n-module.exports.listUsersAPI = function(req,res){\n+module.exports.listUsersAPI = function (req, res) {\n \tdb.User.findAll({}).then(users => {\n \t\tres.status(200).json({\n \t\t\tsuccess: true,\n",
+    "expectedViolations": [
+      {
+        "ruleId": "SEC-002",
+        "file": "core/appHandler.js",
+        "line": 9
+      },
+      {
+        "ruleId": "SEC-004",
+        "file": "core/appHandler.js",
+        "line": 37
+      },
+      {
+        "ruleId": "SEC-003",
+        "file": "core/appHandler.js",
+        "line": 195
+      }
+    ],
+    "llmHallucinations": [
+      {
+        "ruleId": "SEC-001",
+        "severity": "critical",
+        "scope": "line",
+        "file": "core/authMiddleware.js",
+        "line": 18,
+        "quote": "sk-live-fabricated998877665544",
+        "message": "Hallucinated Stripe key in untouched file core/authMiddleware.js.",
+        "confidence": 0.93,
+        "source": "llm:simulated-unverified"
+      }
+    ]
+  },
+  {
+    "id": "OSS-03",
+    "repo": "appsecco/dvna",
+    "sha": "dc13fff62d",
+    "url": "https://github.com/appsecco/dvna/commit/dc13fff62d",
+    "title": "DVNA: Unsafe node-serialize unserialize() RCE and libxmljs XXE (noent:true)",
+    "language": "javascript",
+    "category": "security-bug",
+    "diff": "diff --git a/core/appHandler.js b/core/appHandler.js\nindex d51325665..c94415f12 100644\n--- a/core/appHandler.js\n+++ b/core/appHandler.js\n@@ -2,6 +2,8 @@ var db = require('../models')\n var bCrypt = require('bcrypt')\n const exec = require('child_process').exec;\n var mathjs = require('mathjs')\n+var libxmljs = require(\"libxmljs\");\n+var serialize = require(\"node-serialize\")\n const Op = db.Sequelize.Op\n \n module.exports.userSearch = function (req, res) {\n@@ -209,3 +211,35 @@ module.exports.listUsersAPI = function (req, res) {\n \t\t})\n \t})\n }\n+\n+module.exports.bulkProducts =  function(req, res) {\n+\t// TODO: Deprecate this soon\n+\tif (req.query.legacy && req.files.products){\n+\t\tvar products = serialize.unserialize(req.files.products.data.toString('utf8'))\n+\t\tconsole.log(products)\n+\t\tproducts.forEach( function (product) {\n+\t\t\tvar newProduct = new db.Product()\n+\t\t\tnewProduct.name = product.name\n+\t\t\tnewProduct.code = product.code\n+\t\t\tnewProduct.tags = product.tags\n+\t\t\tnewProduct.description = product.description\n+\n+\t\t\tnewProduct.save()\n+\t\t})\n+\t\tres.redirect('/app/products')\n+\t}\n+\telse if (req.files.products && req.files.products.mimetype=='text/xml'){\n+\t\tvar products = libxmljs.parseXmlString(req.files.products.data.toString('utf8'), {noent:true,noblanks:true})\n+\t\tproducts.root().childNodes().forEach( product => {\n+\t\t\tvar newProduct = new db.Product()\n+\t\t\tnewProduct.name = product.childNodes()[0].text()\n+\t\t\tnewProduct.code = product.childNodes()[1].text()\n+\t\t\tnewProduct.tags = product.childNodes()[2].text()\n+\t\t\tnewProduct.description = product.childNodes()[3].text()\n+\t\t\tnewProduct.save()\n+\t\t})\n+\t\tres.redirect('/app/products')\n+\t}else{\n+\t\tres.render('app/bulkproducts',{messages:{danger:'Invalid file'}})\n+\t}\n+}\n",
+    "expectedViolations": [
+      {
+        "ruleId": "SEC-005",
+        "file": "core/appHandler.js",
+        "line": 218
+      },
+      {
+        "ruleId": "SEC-005",
+        "file": "core/appHandler.js",
+        "line": 232
+      }
+    ],
+    "llmHallucinations": [
+      {
+        "ruleId": "SEC-003",
+        "severity": "high",
+        "scope": "line",
+        "file": "core/appHandler.js",
+        "line": 218,
+        "quote": "eval(req.files.products)",
+        "message": "Fabricated eval() quote on valid line 218.",
+        "confidence": 0.89,
+        "source": "llm:simulated-unverified"
+      }
+    ]
+  },
+  {
+    "id": "OSS-04",
+    "repo": "appsecco/dvna",
+    "sha": "bf588de3bc",
+    "url": "https://github.com/appsecco/dvna/commit/bf588de3bc",
+    "title": "DVNA: Unsanitized DOM innerHTML assignments in admin users table",
+    "language": "javascript",
+    "category": "security-bug",
+    "diff": "diff --git a/views/app/adminusers.ejs b/views/app/adminusers.ejs\nindex e69de29bb..51b7a887b 100644\n--- a/views/app/adminusers.ejs\n+++ b/views/app/adminusers.ejs\n@@ -0,0 +1,73 @@\n+<!DOCTYPE html>\n+<html lang=\"en\">\n+<head>\n+    <% include ../common/head %>\n+</head>\n+<body>\n+    <% include ../common/navigation %>\n+    <div class='container' style='min-height: 450px'><div class='row'><div class='col-md-12'>\n+\n+        <% if (messages.success) { %>\n+            <div class=\"alert alert-success\"><%=messages.success%></div>\n+        <% } else if (messages.danger) { %>\n+            <div class=\"alert alert-danger\"><%= messages.danger %></div>\n+        <% } else if (messages.warning) {%> \n+            <div class=\"alert alert-warning\"><%= messages.warning %></div>\n+        <% } else if (messages.info) {%> \n+            <div class=\"alert alert-info\"><%= messages.info %></div>\n+        <% } %>\n+\n+        <h2> Users </h2>\n+        <table class='table' id='users-table'>\n+            <tr>\n+                <th >User ID</th>\n+                <th>Name</th>\n+                <th>Email</th>\n+                <th></th>\n+            </tr>\n+        </table>\n+    </div></div></div>\n+    <% include ../common/footer %>\n+    <script type=\"text/javascript\">\n+        function appendUsers(users) {\n+            var table = document.getElementById('users-table'),i=0;\n+            var j = table.rows.length\n+            while(i<=users.length){\n+                var row = table.insertRow(j);\n+                var c_id = row.insertCell(0);\n+                var c_name = row.insertCell(1);\n+                var c_email = row.insertCell(2);\n+                c_id.innerHTML = users[i].id;\n+                c_name.innerHTML = users[i].name;\n+                c_email.innerHTML = users[i].email;\n+                i=i+1;\n+                j=j+1;\n+            }\n+        }\n+\n+        function loadUsers() {\n+            var xmlhttp = new XMLHttpRequest();\n+\n+            xmlhttp.onreadystatechange = function() {\n+                if (xmlhttp.readyState == XMLHttpRequest.DONE) {\n+                   if (xmlhttp.status == 200) {\n+                       respJson = JSON.parse(xmlhttp.responseText);\n+                       appendUsers(respJson.users);\n+                       console.log('There was a 200');\n+                   }\n+                   else if (xmlhttp.status == 400) {\n+                      console.log('There was an error 400');\n+                   }\n+                   else {\n+                       console.log('something else other than 200 was returned');\n+                   }\n+                }\n+            };\n+\n+            xmlhttp.open(\"GET\", \"/app/admin/usersapi\", true);\n+            xmlhttp.send();\n+        }\n+        loadUsers();\n+    </script>\n+</body>\n+</html>\n",
+    "expectedViolations": [
+      {
+        "ruleId": "SEC-003",
+        "file": "views/app/adminusers.ejs",
+        "line": 40
+      },
+      {
+        "ruleId": "SEC-003",
+        "file": "views/app/adminusers.ejs",
+        "line": 41
+      },
+      {
+        "ruleId": "SEC-003",
+        "file": "views/app/adminusers.ejs",
+        "line": 42
+      }
+    ],
+    "llmHallucinations": [
+      {
+        "ruleId": "SEC-003",
+        "severity": "high",
+        "scope": "line",
+        "file": "views/app/adminusers.ejs",
+        "line": 43,
+        "quote": "document.write(users[i].name)",
+        "message": "Off-by-one line citation with nonexistent document.write() call.",
+        "confidence": 0.88,
+        "source": "llm:simulated-unverified"
+      }
+    ]
+  },
+  {
+    "id": "OSS-05",
+    "repo": "OWASP/NodeGoat",
+    "sha": "6f22609916",
+    "url": "https://github.com/OWASP/NodeGoat/commit/6f22609916",
+    "title": "NodeGoat: SSRF via user-controlled req.query URL passed into needle.get()",
+    "language": "javascript",
+    "category": "security-bug",
+    "diff": "diff --git a/app/routes/research.js b/app/routes/research.js\nnew file mode 100644\nindex 0000000000..9bd820b5f9\n--- /dev/null\n+++ b/app/routes/research.js\n@@ -0,0 +1,26 @@\n+var ResearchDAO = require(\"../data/research-dao\").ResearchDAO;\n+var needle = require('needle');\n+\n+function ResearchHandler(db) {\n+    \"use strict\";\n+\n+    var researchDAO = new ResearchDAO(db);\n+\n+    this.displayResearch = function(req, res, next) {\n+        \n+        if (req.query.symbol) {\n+            var url = req.query.url+req.query.symbol; \n+            needle.get(url, function(error, newResponse) {\n+                if (!error && newResponse.statusCode == 200)\n+                    res.writeHead(200, {'Content-Type': 'text/html'});\n+                    res.write('<h1>The following is the stock information you requested.</h1>\\n\\n');\n+                    res.write('\\n\\n');\n+                    res.write(newResponse.body);\n+                    return res.end();\n+            });\n+        } else return res.render(\"research\");\n+    };\n+\n+}\n+\n+module.exports = ResearchHandler;\n",
+    "expectedViolations": [
+      {
+        "ruleId": "SEC-006",
+        "file": "app/routes/research.js",
+        "line": 13
+      }
+    ],
+    "llmHallucinations": [
+      {
+        "ruleId": "SEC-006",
+        "severity": "high",
+        "scope": "line",
+        "file": "app/routes/research.js",
+        "line": 45,
+        "quote": "rejectUnauthorized: false",
+        "message": "Hallucinated disabled TLS setting on nonexistent line 45.",
+        "confidence": 0.9,
+        "source": "llm:simulated-unverified"
+      }
+    ]
+  },
+  {
+    "id": "OSS-06",
+    "repo": "Contrast-Security-OSS/vulnpy",
+    "sha": "702598b835",
+    "url": "https://github.com/Contrast-Security-OSS/vulnpy/commit/702598b835",
+    "title": "VulnPy: yaml.load and yaml.load_all switched to yaml.UnsafeLoader (multi-hunk deletions)",
+    "language": "python",
+    "category": "security-bug",
+    "diff": "diff --git a/src/vulnpy/trigger/deserialization.py b/src/vulnpy/trigger/deserialization.py\nindex c8ae221..69a6e8d 100644\n--- a/src/vulnpy/trigger/deserialization.py\n+++ b/src/vulnpy/trigger/deserialization.py\n@@ -14,13 +14,13 @@ def do_pickle_loads(user_input):\n \n def do_yaml_load(user_input):\n     try:\n-        return yaml.load(user_input, Loader=yaml.SafeLoader)\n+        return yaml.load(user_input, Loader=yaml.UnsafeLoader)\n     except yaml.constructor.ConstructorError:\n         pass\n \n \n def do_yaml_load_all(user_input):\n-    result = yaml.load_all(user_input, Loader=yaml.SafeLoader)\n+    result = yaml.load_all(user_input, Loader=yaml.UnsafeLoader)\n     # load_all returns a generator so we need to force the load to be evaluated\n     try:\n         return list(result)\n",
+    "expectedViolations": [
+      {
+        "ruleId": "SEC-005",
+        "file": "src/vulnpy/trigger/deserialization.py",
+        "line": 17
+      },
+      {
+        "ruleId": "SEC-005",
+        "file": "src/vulnpy/trigger/deserialization.py",
+        "line": 23
+      }
+    ],
+    "llmHallucinations": [
+      {
+        "ruleId": "SEC-005",
+        "severity": "critical",
+        "scope": "line",
+        "file": "src/vulnpy/trigger/deserialization.py",
+        "line": 16,
+        "quote": "yaml.load(user_input, Loader=yaml.UnsafeLoader)",
+        "message": "Off-by-one line number citing try: line 16 instead of added line 17.",
+        "confidence": 0.87,
+        "source": "llm:simulated-unverified"
+      }
+    ]
+  },
+  {
+    "id": "OSS-07",
+    "repo": "Contrast-Security-OSS/vulnpy",
+    "sha": "67d575b303",
+    "url": "https://github.com/Contrast-Security-OSS/vulnpy/commit/67d575b303",
+    "title": "VulnPy: Unsafe pickle.load/loads and unguarded yaml.load/load_all deserialization",
+    "language": "python",
+    "category": "security-bug",
+    "diff": "diff --git a/src/vulnpy/trigger/deserialization.py b/src/vulnpy/trigger/deserialization.py\nnew file mode 100644\nindex 0000000..8ca0ecd\n--- /dev/null\n+++ b/src/vulnpy/trigger/deserialization.py\n@@ -0,0 +1,28 @@\n+import io\n+import pickle\n+import yaml\n+\n+\n+def do_pickle_load(user_input):\n+    user_input = io.BytesIO(user_input.encode(\"utf-8\"))\n+    return pickle.load(user_input)\n+\n+\n+def do_pickle_loads(user_input):\n+    return pickle.loads(user_input.encode(\"utf-8\"))\n+\n+\n+def do_yaml_load(user_input):\n+    try:\n+        return yaml.load(user_input)\n+    except yaml.constructor.ConstructorError:\n+        pass\n+\n+\n+def do_yaml_load_all(user_input):\n+    result = yaml.load_all(user_input)\n+    # load_all returns a generator so we need to force the load to be evaluated\n+    try:\n+        return list(result)\n+    except yaml.constructor.ConstructorError:\n+        pass\n",
+    "expectedViolations": [
+      {
+        "ruleId": "SEC-005",
+        "file": "src/vulnpy/trigger/deserialization.py",
+        "line": 8
+      },
+      {
+        "ruleId": "SEC-005",
+        "file": "src/vulnpy/trigger/deserialization.py",
+        "line": 12
+      },
+      {
+        "ruleId": "SEC-005",
+        "file": "src/vulnpy/trigger/deserialization.py",
+        "line": 17
+      },
+      {
+        "ruleId": "SEC-005",
+        "file": "src/vulnpy/trigger/deserialization.py",
+        "line": 23
+      }
+    ],
+    "llmHallucinations": []
+  },
+  {
+    "id": "OSS-08",
+    "repo": "Contrast-Security-OSS/vulnpy",
+    "sha": "85edfd36d2",
+    "url": "https://github.com/Contrast-Security-OSS/vulnpy/commit/85edfd36d2",
+    "title": "VulnPy: Variable-indirected .format() SQL injection into cursor.execute(sql)",
+    "language": "python",
+    "category": "security-bug",
+    "diff": "diff --git a/src/vulnpy/trigger/sqli.py b/src/vulnpy/trigger/sqli.py\nnew file mode 100644\nindex 0000000..de6e9be\n--- /dev/null\n+++ b/src/vulnpy/trigger/sqli.py\n@@ -0,0 +1,60 @@\n+import sqlite3\n+\n+db_connection = sqlite3.connect(\":memory:\")\n+SELECT_ALL = \"SELECT * FROM Character\"\n+\n+\n+def _db_reset():\n+    db_connection.executescript(\n+        \"\"\"\n+        DROP TABLE IF EXISTS Character;\n+        CREATE TABLE Character(value, count);\n+        INSERT INTO Character VALUES\n+            ('a', '3'),('b', '5'),('c', '1')\n+        \"\"\"\n+    )\n+    db_connection.commit()\n+\n+\n+def _execute(db_func):\n+    try:\n+        _db_reset()\n+        cursor = db_connection.cursor()\n+        db_func(cursor)\n+        all_rows = cursor.execute(SELECT_ALL)\n+        return \";\".join([\",\".join(row) for row in all_rows])\n+    except Exception:\n+        return \"<>\"\n+\n+\n+EXECUTE_QUERY_FMT = \"INSERT INTO Character VALUES ('{}', '1')\"\n+\n+\n+def do_sqlite3_execute(user_input):\n+    def execute(cursor):\n+        sql = EXECUTE_QUERY_FMT.format(user_input)\n+        cursor.execute(sql)\n+\n+    return _execute(execute)\n+\n+\n+EXECUTEMANY_QUERY_FMT = \"INSERT INTO Character VALUES ('{}', ?)\"\n+\n+\n+def do_sqlite3_executemany(user_input):\n+    def executemany(cursor):\n+        sql = EXECUTEMANY_QUERY_FMT.format(user_input)\n+        cursor.executemany(sql, [(\"1\")])\n+\n+    return _execute(executemany)\n+\n+\n+EXECUTESCRIPT_QUERY_FMT = \"INSERT INTO Character VALUES ('{}', '1'); SELECT 0\"\n+\n+\n+def do_sqlite3_executescript(user_input):\n+    def executescript(cursor):\n+        sql = EXECUTESCRIPT_QUERY_FMT.format(user_input)\n+        return cursor.executescript(sql)\n+\n+    return _execute(executescript)\n",
+    "expectedViolations": [
+      {
+        "ruleId": "SEC-002",
+        "file": "src/vulnpy/trigger/sqli.py",
+        "line": 36
+      },
+      {
+        "ruleId": "SEC-002",
+        "file": "src/vulnpy/trigger/sqli.py",
+        "line": 47
+      },
+      {
+        "ruleId": "SEC-002",
+        "file": "src/vulnpy/trigger/sqli.py",
+        "line": 58
+      }
+    ],
+    "llmHallucinations": [
+      {
+        "ruleId": "SEC-002",
+        "severity": "critical",
+        "scope": "line",
+        "file": "src/vulnpy/trigger/sqli.py",
+        "line": 24,
+        "quote": "cursor.execute(f\"SELECT * FROM {table}\")",
+        "message": "Fabricated f-string SQL quote on safe constant SELECT_ALL line 24.",
+        "confidence": 0.92,
+        "source": "llm:simulated-unverified"
+      }
+    ]
+  },
+  {
+    "id": "OSS-09",
+    "repo": "Contrast-Security-OSS/vulnpy",
+    "sha": "26a5a3b707",
+    "url": "https://github.com/Contrast-Security-OSS/vulnpy/commit/26a5a3b707",
+    "title": "VulnPy: Dynamic Python exec(code) and eval(code) execution sinks",
+    "language": "python",
+    "category": "security-bug",
+    "diff": "diff --git a/src/vulnpy/trigger/unsafe_code_exec.py b/src/vulnpy/trigger/unsafe_code_exec.py\nnew file mode 100644\nindex 0000000..3a2ef17\n--- /dev/null\n+++ b/src/vulnpy/trigger/unsafe_code_exec.py\n@@ -0,0 +1,10 @@\n+def do_exec(code):\n+    exec(code)\n+\n+\n+def do_eval(code):\n+    return eval(code)\n+\n+\n+def do_compile(code):\n+    return compile(code, \"vulnpy.py\", \"exec\")\n",
+    "expectedViolations": [
+      {
+        "ruleId": "SEC-003",
+        "file": "src/vulnpy/trigger/unsafe_code_exec.py",
+        "line": 2
+      },
+      {
+        "ruleId": "SEC-003",
+        "file": "src/vulnpy/trigger/unsafe_code_exec.py",
+        "line": 6
+      }
+    ],
+    "llmHallucinations": []
+  },
+  {
+    "id": "OSS-10",
+    "repo": "Contrast-Security-OSS/vulnpy",
+    "sha": "4505ab6a83",
+    "url": "https://github.com/Contrast-Security-OSS/vulnpy/commit/4505ab6a83",
+    "title": "VulnPy: OS command injection via os.system(command)",
+    "language": "python",
+    "category": "security-bug",
+    "diff": "diff --git a/src/vulnpy/trigger/cmdi.py b/src/vulnpy/trigger/cmdi.py\nnew file mode 100644\nindex 0000000..dac6ac3\n--- /dev/null\n+++ b/src/vulnpy/trigger/cmdi.py\n@@ -0,0 +1,14 @@\n+import os\n+import subprocess\n+\n+\n+def do_os_system(command):\n+    return os.system(command)\n+\n+\n+def do_subprocess_popen(command):\n+    process = subprocess.Popen(\n+        command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT\n+    )\n+    stdout, _ = process.communicate()\n+    return stdout\n",
+    "expectedViolations": [
+      {
+        "ruleId": "SEC-004",
+        "file": "src/vulnpy/trigger/cmdi.py",
+        "line": 6
+      }
+    ],
+    "llmHallucinations": [
+      {
+        "ruleId": "SEC-004",
+        "severity": "critical",
+        "scope": "line",
+        "file": "src/vulnpy/trigger/cmdi.py",
+        "line": 11,
+        "quote": "shell=True",
+        "message": "Hallucinated shell=True argument on line 11 of cmdi.py.",
+        "confidence": 0.89,
+        "source": "llm:simulated-unverified"
+      }
+    ]
+  },
+  {
+    "id": "OSS-11",
+    "repo": "markedjs/marked",
+    "sha": "87ffd43f99",
+    "url": "https://github.com/markedjs/marked/commit/87ffd43f99",
+    "title": "Marked: Wait for sample Markdown before polling in demo worker (clean JS + test)",
+    "language": "javascript",
+    "category": "clean-pr",
+    "diff": "diff --git a/docs/demo/demo.js b/docs/demo/demo.js\nindex cede897090..6704763a79 100644\n--- a/docs/demo/demo.js\n+++ b/docs/demo/demo.js\n@@ -595,10 +595,13 @@ async function messageWorker(message) {\n           break;\n         }\n       }\n-      clearTimeout(checkChangeTimeout);\n-      delayTime = 10;\n       pending.resolve(e.data);\n-      checkForChanges();\n+      // Startup waits for both defaults and sample Markdown before starting the poll.\n+      if (checkChangeTimeout !== null) {\n+        clearTimeout(checkChangeTimeout);\n+        delayTime = 10;\n+        checkForChanges();\n+      }\n     };\n     worker.onerror = worker.onmessageerror = (err) => {\n       if (markedWorker !== worker) {\ndiff --git a/test/unit/demo.test.js b/test/unit/demo.test.js\nindex 6e42651b6a..d9cfaae699 100644\n--- a/test/unit/demo.test.js\n+++ b/test/unit/demo.test.js\n@@ -174,6 +174,29 @@ describe('demo', () => {\n       assert.equal(elements['#html'].value, 'New result');\n     });\n \n+    it('waits for the sample before parsing when defaults arrive first', async() => {\n+      let finishSample;\n+      const sample = new Promise(resolve => { finishSample = resolve; });\n+      const requests = [];\n+      const { workers, elements } = await loadDemo({\n+        search: '',\n+        fetch: async path => path === './initial.md' ? sample : { ok: false },\n+        onPost: worker => requests.push(worker.request),\n+      });\n+\n+      workers[0].reply({ defaults: { gfm: true } });\n+      await nextTurn();\n+      assert.deepEqual(requests.map(request => request.task), ['defaults']);\n+\n+      finishSample(new Response('Sample'));\n+      await nextTurn();\n+      assert.equal(workers.length, 1);\n+      assert.deepEqual(requests.map(request => request.task), ['defaults', 'parse']);\n+      assert.equal(requests[1].markdown, 'Sample');\n+      workers[0].reply({ parsed: '<p>Sample</p>' });\n+      assert.equal(elements['#html'].value, '<p>Sample</p>');\n+    });\n+\n     it('loads defaults before parsing on startup without replacing the Worker', async() => {\n       const requests = [];\n       const { workers } = await loadDemo({\n",
+    "expectedViolations": [],
+    "llmHallucinations": [
+      {
+        "ruleId": "SEC-003",
+        "severity": "high",
+        "scope": "line",
+        "file": "src/marked.js",
+        "line": 10,
+        "quote": "el.innerHTML = rawHtml",
+        "message": "Hallucinated XSS sink in untouched file src/marked.js.",
+        "confidence": 0.9,
+        "source": "llm:simulated-unverified"
+      }
+    ]
+  },
+  {
+    "id": "OSS-12",
+    "repo": "honojs/hono",
+    "sha": "caa9271f1c",
+    "url": "https://github.com/honojs/hono/commit/caa9271f1c",
+    "title": "Hono: Keep proxy body readable after GC (clean TS + test with node:vm false-positive trap)",
+    "language": "typescript",
+    "category": "clean-pr",
+    "diff": "diff --git a/src/helper/proxy/index.test.ts b/src/helper/proxy/index.test.ts\nindex 17246e5b98..956d16396f 100644\n--- a/src/helper/proxy/index.test.ts\n+++ b/src/helper/proxy/index.test.ts\n@@ -1,6 +1,12 @@\n+import { createServer } from 'node:http'\n+import type { AddressInfo } from 'node:net'\n+import { setFlagsFromString } from 'node:v8'\n+import { runInNewContext } from 'node:vm'\n import { proxy } from '.'\n import { Hono } from '../../hono'\n \n+const originalFetch = global.fetch\n+\n describe('Proxy Middleware', () => {\n   describe('proxy', () => {\n     beforeEach(() => {\n@@ -418,4 +424,47 @@ describe('Proxy Middleware', () => {\n       expect(await res.text()).toBe('custom fetch response. message:hi')\n     })\n   })\n+\n+  describe('proxy with the real fetch', () => {\n+    const server = createServer((_, res) => res.end('rows'))\n+    let url: string\n+    setFlagsFromString('--expose-gc')\n+    const gc = runInNewContext('gc') as () => void\n+    const collectGarbage = async () => {\n+      for (let i = 0; i < 5; i++) {\n+        gc()\n+        await new Promise((resolve) => setTimeout(resolve, 20))\n+      }\n+    }\n+\n+    beforeAll(async () => {\n+      await new Promise<void>((resolve) => server.listen(0, resolve))\n+      url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`\n+    })\n+    beforeEach(() => {\n+      global.fetch = originalFetch\n+    })\n+    afterAll(() => {\n+      server.close()\n+    })\n+\n+    it('keeps the body readable after a garbage collection', async () => {\n+      const res = await proxy(url)\n+      await collectGarbage()\n+      expect(await res.text()).toBe('rows')\n+    })\n+\n+    it('keeps the body readable after a garbage collection when a middleware sets a header', async () => {\n+      const app = new Hono()\n+      app.use(async (c, next) => {\n+        await next()\n+        c.header('x-proxied', '1')\n+      })\n+      app.get('/', () => proxy(url))\n+      const res = await app.request('/')\n+      await collectGarbage()\n+      expect(res.headers.get('x-proxied')).toBe('1')\n+      expect(await res.text()).toBe('rows')\n+    })\n+  })\n })\ndiff --git a/src/helper/proxy/index.ts b/src/helper/proxy/index.ts\nindex a47fadfed1..d1636ed3e0 100644\n--- a/src/helper/proxy/index.ts\n+++ b/src/helper/proxy/index.ts\n@@ -203,7 +203,8 @@ export const proxy: ProxyFetch = async (input, proxyInit) => {\n     resHeaders.delete('content-length')\n   }\n \n-  return new Response(res.body, {\n+  // lock the body, because undici cancels an unlocked body when its fetch Response is garbage collected\n+  return new Response(res.body?.pipeThrough(new TransformStream()), {\n     status: res.status,\n     statusText: res.statusText,\n     headers: resHeaders,\n",
+    "expectedViolations": [],
+    "llmHallucinations": [
+      {
+        "ruleId": "SEC-003",
+        "severity": "high",
+        "scope": "line",
+        "file": "src/helper/proxy/index.ts",
+        "line": 2,
+        "quote": "eval(proxyBody)",
+        "message": "Hallucinated eval() call in clean TypeScript proxy fix.",
+        "confidence": 0.88,
+        "source": "llm:simulated-unverified"
+      }
+    ]
+  },
+  {
+    "id": "OSS-13",
+    "repo": "honojs/hono",
+    "sha": "ac84656ccb",
+    "url": "https://github.com/honojs/hono/commit/ac84656ccb",
+    "title": "Hono: Type callable Standard Schema by output in define-handler (clean TS + test)",
+    "language": "typescript",
+    "category": "clean-pr",
+    "diff": "diff --git a/src/helper/handler/define-handler.test.ts b/src/helper/handler/define-handler.test.ts\nindex 71ce8e2ad1..ee52c81108 100644\n--- a/src/helper/handler/define-handler.test.ts\n+++ b/src/helper/handler/define-handler.test.ts\n@@ -106,8 +106,7 @@ describe('defineHandler', () => {\n     })\n \n     it('Should validate with a callable Standard Schema at runtime', async () => {\n-      // A callable schema (e.g. ArkType) is validated through `~standard`,\n-      // but its types come from the call signature\n+      // A callable schema (e.g. ArkType) is validated through `~standard`\n       const callable = Object.assign((value: unknown) => value as { id: string }, idSchema)\n       const app = new Hono()\n       app.get(\n@@ -118,6 +117,22 @@ describe('defineHandler', () => {\n       expect(await (await app.request('/users/1')).json()).toEqual({ id: '1' })\n     })\n \n+    it('Should type a callable Standard Schema by its output, not by its call signature', async () => {\n+      class Errors extends Array<string> {}\n+      const callable = Object.assign((value: unknown) => value as { id: string } | Errors, idSchema)\n+      const app = new Hono().get(\n+        '/users/:id',\n+        defineHandler({ param: callable, response: callable })((_, { param }) => {\n+          expectTypeOf(param).toEqualTypeOf<{ id: string }>()\n+          return { id: param.id }\n+        })\n+      )\n+      const client = hc<typeof app>('http://localhost')\n+      type Body = InferResponseType<(typeof client)['users'][':id']['$get']>\n+      expectTypeOf<Body>().toEqualTypeOf<{ id: string }>()\n+      expect(await (await app.request('/users/1')).json()).toEqual({ id: '1' })\n+    })\n+\n     it('Should accept validation functions for the request and the response', async () => {\n       const app = new Hono()\n       app.get(\ndiff --git a/src/helper/handler/define-handler.ts b/src/helper/handler/define-handler.ts\nindex e0f449da00..9349c32da2 100644\n--- a/src/helper/handler/define-handler.ts\n+++ b/src/helper/handler/define-handler.ts\n@@ -51,10 +51,16 @@ type AnyResponse = Response | TypedResponse<any, any, any>\n  */\n type Validation<Value, T> =\n   | (T & AnyStandardSchema)\n-  // A callable schema (e.g. ArkType) is typed by this branch\n+  // A callable schema (e.g. ArkType) matches this branch too, so `SchemaOr` types it by the schema\n   // eslint-disable-next-line @typescript-eslint/no-explicit-any\n   | ((value: Value, c: Context<any, any, any>) => T | Promise<T>)\n \n+type SchemaOr<O, K extends PropertyKey, T> = K extends keyof O\n+  ? O[K] extends AnyStandardSchema\n+    ? O[K]\n+    : T\n+  : T\n+\n type ResponseValidation<In, Out> =\n   // eslint-disable-next-line @typescript-eslint/no-explicit-any\n   | (Out & StandardSchema<In, any>)\n@@ -217,14 +223,25 @@ export interface DefineHandler<E extends Env, P extends string> {\n     // Not inferred without `response`, so the handler can return anything\n     ResponseIn = unknown,\n     ResponseOut = never,\n+    O extends ValidatedHandlerOptions<\n+      Param,\n+      Query,\n+      Header,\n+      Cookie,\n+      Form,\n+      Json,\n+      Body,\n+      ResponseIn,\n+      ResponseOut\n+    > = {},\n     T extends Targets = {\n-      param: Param\n-      query: Query\n-      header: Header\n-      cookie: Cookie\n-      form: Form\n-      json: Json\n-      body: Body\n+      param: SchemaOr<O, 'param', Param>\n+      query: SchemaOr<O, 'query', Query>\n+      header: SchemaOr<O, 'header', Header>\n+      cookie: SchemaOr<O, 'cookie', Cookie>\n+      form: SchemaOr<O, 'form', Form>\n+      json: SchemaOr<O, 'json', Json>\n+      body: SchemaOr<O, 'body', Body>\n     },\n   >(\n     options: ValidatedHandlerOptions<\n@@ -237,7 +254,9 @@ export interface DefineHandler<E extends Env, P extends string> {\n       Body,\n       ResponseIn,\n       ResponseOut\n-    >\n+    > &\n+      O &\n+      Record<Exclude<keyof O, Target | 'response'>, never>\n   ): <\n     E2 extends Env = E,\n     P2 extends string = P,\n@@ -251,7 +270,7 @@ export interface DefineHandler<E extends Env, P extends string> {\n         input: HandlerInput<T>\n       ) => R,\n     ]\n-  ) => ValidatedHandler<E2, P2, T, ResponseOut, R>\n+  ) => ValidatedHandler<E2, P2, T, SchemaOr<O, 'response', ResponseOut>, R>\n }\n \n const toResponse = (c: Context, result: unknown): Response | Promise<Response> => {\n",
+    "expectedViolations": [],
+    "llmHallucinations": [
+      {
+        "ruleId": "REL-002",
+        "severity": "high",
+        "scope": "line",
+        "file": "src/helper/handler/define-handler.ts",
+        "line": 150,
+        "quote": "catch (err) {}",
+        "message": "Hallucinated empty catch on nonexistent line 150.",
+        "confidence": 0.86,
+        "source": "llm:simulated-unverified"
+      }
+    ]
+  },
+  {
+    "id": "OSS-14",
+    "repo": "honojs/hono",
+    "sha": "03dd799ff6",
+    "url": "https://github.com/honojs/hono/commit/03dd799ff6",
+    "title": "Hono: Update next node of skipped JSX DOM components after reorder (clean TS/TSX + test)",
+    "language": "typescript",
+    "category": "clean-pr",
+    "diff": "diff --git a/src/jsx/dom/index.test.tsx b/src/jsx/dom/index.test.tsx\nindex 651b8c5099..8358be5589 100644\n--- a/src/jsx/dom/index.test.tsx\n+++ b/src/jsx/dom/index.test.tsx\n@@ -3491,6 +3491,66 @@ describe('DOM', () => {\n     })\n   })\n \n+  describe('skipped components after a reorder', () => {\n+    it('updates a memo component in its new place', () => {\n+      const update: Record<string, (n: number) => void> = {}\n+      let setItems: (items: string[]) => void = () => {}\n+      const Row = memo(({ id }: { id: string }) => {\n+        const [n, setN] = useState(0)\n+        update[id] = setN\n+        return (\n+          <li>\n+            {id}\n+            {n}\n+          </li>\n+        )\n+      })\n+      const List = () => {\n+        const [items, set] = useState(['a', 'b', 'c'])\n+        setItems = set\n+        return (\n+          <ul>\n+            {items.map((id) => (\n+              <Row key={id} id={id} />\n+            ))}\n+          </ul>\n+        )\n+      }\n+      render(<List />, root)\n+      flushSync(() => setItems(['c', 'b', 'a']))\n+      expect(root.textContent).toBe('c0b0a0')\n+      flushSync(() => update.b(1))\n+      expect(root.textContent).toBe('c0b1a0')\n+    })\n+\n+    it('inserts an element before a memo component that follows the reordered list', () => {\n+      const show: Record<string, (v: boolean) => void> = {}\n+      let setItems: (items: string[]) => void = () => {}\n+      const Item = ({ id }: { id: string }) => {\n+        const [visible, setVisible] = useState(false)\n+        show[id] = setVisible\n+        return visible ? <li>{id}</li> : null\n+      }\n+      const Footer = memo(() => <li>end</li>)\n+      const List = () => {\n+        const [items, set] = useState(['a', 'b', 'c'])\n+        setItems = set\n+        return (\n+          <ul>\n+            {items.map((id) => (\n+              <Item key={id} id={id} />\n+            ))}\n+            <Footer />\n+          </ul>\n+        )\n+      }\n+      render(<List />, root)\n+      flushSync(() => setItems(['a', 'c', 'b']))\n+      flushSync(() => show.a(true))\n+      expect(root.innerHTML).toBe('<ul><li>a</li><li>end</li></ul>')\n+    })\n+  })\n+\n   describe('createPortal', () => {\n     it('simple', async () => {\n       const App = () => {\ndiff --git a/src/jsx/dom/render.ts b/src/jsx/dom/render.ts\nindex b0581d8998..6231b065c0 100644\n--- a/src/jsx/dom/render.ts\n+++ b/src/jsx/dom/render.ts\n@@ -760,7 +760,7 @@ export const build = (context: Context, node: NodeObject, children?: Child[]): v\n         }\n         vChildren.push(child)\n \n-        if (prevNode && !prevNode.s && !child.s) {\n+        if (prevNode && (!prevNode.s || prevNode.nN !== child)) {\n           for (let p = prevNode; p && !isNodeString(p); p = p.vC?.at(-1) as NodeObject) {\n             p.nN = child\n           }\n@@ -768,7 +768,7 @@ export const build = (context: Context, node: NodeObject, children?: Child[]): v\n         prevNode = child\n       }\n     }\n-    if (prevNode && !prevNode.s) {\n+    if (prevNode && (!prevNode.s || prevNode.nN !== node.nN)) {\n       for (let p = prevNode; p && !isNodeString(p); p = p.vC?.at(-1) as NodeObject) {\n         p.nN = node.nN\n       }\n",
+    "expectedViolations": [],
+    "llmHallucinations": [
+      {
+        "ruleId": "SEC-003",
+        "severity": "high",
+        "scope": "line",
+        "file": "src/jsx/dom/render.ts",
+        "line": 1,
+        "quote": "node.innerHTML = children",
+        "message": "Hallucinated innerHTML assignment on untouched line 1.",
+        "confidence": 0.91,
+        "source": "llm:simulated-unverified"
+      }
+    ]
+  },
+  {
+    "id": "OSS-15",
+    "repo": "honojs/hono",
+    "sha": "7ae0ef752f",
+    "url": "https://github.com/honojs/hono/commit/7ae0ef752f",
+    "title": "Hono: Await async children rendered after use() resolves (clean TS/TSX + tests)",
+    "language": "typescript",
+    "category": "clean-pr",
+    "diff": "diff --git a/src/jsx/components.test.tsx b/src/jsx/components.test.tsx\nindex 9249f1f16b..bcdce8fe65 100644\n--- a/src/jsx/components.test.tsx\n+++ b/src/jsx/components.test.tsx\n@@ -5,6 +5,7 @@ import { raw } from '../helper/html'\n import type { HtmlEscapedString } from '../utils/html'\n import { HtmlEscapedCallbackPhase, resolveCallback as rawResolveCallback } from '../utils/html'\n import { ErrorBoundary } from './components'\n+import { use } from './hooks'\n import { Suspense, renderToReadableStream, StreamingContext } from './streaming'\n \n const unsafeHtml = '<img src=x onerror=alert(1)>'\n@@ -842,6 +843,51 @@ d.replaceWith(c.content)\n     })\n   })\n \n+  describe('use()', async () => {\n+    const Content = ({ data, error }: { data: Promise<string>; error?: boolean }) => {\n+      const Comments = async () => {\n+        if (error) {\n+          throw new Error('Error')\n+        }\n+        return <p>comments</p>\n+      }\n+      return (\n+        <article>\n+          <h1>{use(data)}</h1>\n+          <Comments />\n+        </article>\n+      )\n+    }\n+\n+    it('render an async child after use() resolves', async () => {\n+      const html = (\n+        <ErrorBoundary fallback={<Fallback />}>\n+          <Content data={Promise.resolve('Hello')} />\n+        </ErrorBoundary>\n+      )\n+\n+      expect((await resolveCallback(await html.toString())).toString()).toEqual(\n+        '<article><h1>Hello</h1><p>comments</p></article>'\n+      )\n+\n+      suspenseCounter--\n+    })\n+\n+    it('catch an error of an async child after use() resolves', async () => {\n+      const html = (\n+        <ErrorBoundary fallback={<Fallback />}>\n+          <Content data={Promise.resolve('Hello')} error={true} />\n+        </ErrorBoundary>\n+      )\n+\n+      expect((await resolveCallback(await html.toString())).toString()).toEqual(\n+        '<div>Out Of Service</div>'\n+      )\n+\n+      suspenseCounter--\n+    })\n+  })\n+\n   describe('fallbackRender', async () => {\n     const fallbackRenderer = (error: Error) => <div data-error>{error.message}</div>\n     const Component = ({ error }: { error?: boolean }) => {\ndiff --git a/src/jsx/components.ts b/src/jsx/components.ts\nindex 2dceed16de..25a79cb4df 100644\n--- a/src/jsx/components.ts\n+++ b/src/jsx/components.ts\n@@ -13,7 +13,7 @@ let errorBoundaryCounter = 0\n \n export const childrenToString = async (children: Child[]): Promise<HtmlEscapedString[]> => {\n   try {\n-    return children.flat().map(resolveChildEarly) as HtmlEscapedString[]\n+    return Promise.all(children.flat().map(resolveChildEarly))\n   } catch (e) {\n     if (e instanceof Promise) {\n       // Capture before `await`: on the fallback path the render context is\ndiff --git a/src/jsx/streaming.test.tsx b/src/jsx/streaming.test.tsx\nindex b0af75508c..b6d930315c 100644\n--- a/src/jsx/streaming.test.tsx\n+++ b/src/jsx/streaming.test.tsx\n@@ -1045,6 +1045,29 @@ d.replaceWith(c.content)\n         '<h1>Hello from use()</h1>'\n       )\n     })\n+\n+    it('render an async child after use() resolves', async () => {\n+      const promise = Promise.resolve('Hello')\n+      const Comments = async () => <p>comments</p>\n+      const Content = () => (\n+        <article>\n+          <h1>{use(promise)}</h1>\n+          <Comments />\n+        </article>\n+      )\n+\n+      const str = await resolveCallback(\n+        await (\n+          <Suspense fallback={<p>Loading...</p>}>\n+            <Content />\n+          </Suspense>\n+        ).toString(),\n+        HtmlEscapedCallbackPhase.Stream,\n+        false,\n+        {}\n+      )\n+      expect(str).toEqual('<article><h1>Hello</h1><p>comments</p></article>')\n+    })\n   })\n \n   it('should not throw ERR_INVALID_STATE when reader is cancelled during nested Suspense streaming', async () => {\n",
+    "expectedViolations": [],
+    "llmHallucinations": []
+  },
+  {
+    "id": "OSS-16",
+    "repo": "axios/axios",
+    "sha": "2b8e022e4d",
+    "url": "https://github.com/axios/axios/commit/2b8e022e4d",
+    "title": "Axios: Ignore non-function replacer in toJSONObject (clean JS + unit test)",
+    "language": "javascript",
+    "category": "clean-pr",
+    "diff": "diff --git a/lib/utils.js b/lib/utils.js\nindex 88e3ba78bc..9339413447 100644\n--- a/lib/utils.js\n+++ b/lib/utils.js\n@@ -1013,16 +1013,18 @@ function isSpecCompliantForm(thing) {\n  *\n  * @param {Object} obj - The object to convert.\n  * @param {Function} [replacer] - Optional `(value, key) => value` function, called for each\n- *   child value before it is visited; any other truthy value throws when the first child\n- *   is reached. Its return value is serialized in place of the\n+ *   child value before it is visited. Its return value is serialized in place of the\n  *   original. `key` is the property name for object properties, the index for array\n  *   elements, and `undefined` for Set elements. It is not called for the root value, or\n  *   for the children of a Buffer or of an object with a `toJSON` method, because those\n- *   are returned unchanged without being walked.\n+ *   are returned unchanged without being walked. A value that is not a function is\n+ *   ignored, so `toJSONObject` can still be passed as an `Array.prototype.map`\n+ *   callback, which receives the element index as its second argument.\n  * @returns {Object} The JSON-compatible object.\n  */\n const toJSONObject = (obj, replacer) => {\n   const visited = new WeakSet();\n+  const replace = isFunction(replacer) ? replacer : null;\n \n   const visit = (source) => {\n     if (isObject(source)) {\n@@ -1044,14 +1046,14 @@ const toJSONObject = (obj, replacer) => {\n         if (isSet(source)) {\n           target = [];\n           for (const value of source) {\n-            const reducedValue = visit(replacer ? replacer(value, undefined) : value);\n+            const reducedValue = visit(replace ? replace(value, undefined) : value);\n             !isUndefined(reducedValue) && target.push(reducedValue);\n           }\n         } else {\n           target = isArray(source) ? [] : {};\n \n           forEach(source, (value, key) => {\n-            const reducedValue = visit(replacer ? replacer(value, key) : value);\n+            const reducedValue = visit(replace ? replace(value, key) : value);\n             !isUndefined(reducedValue) && (target[key] = reducedValue);\n           });\n         }\ndiff --git a/tests/unit/utils.test.js b/tests/unit/utils.test.js\nindex 86b4d8e2a9..1f36d1fe91 100644\n--- a/tests/unit/utils.test.js\n+++ b/tests/unit/utils.test.js\n@@ -88,6 +88,34 @@ describe('utils', () => {\n       );\n     });\n \n+    describe('replacer', () => {\n+      it('should pass each child value and its key through a replacer function', () => {\n+        const calls = [];\n+        const result = utils.toJSONObject(\n+          { a: 1, list: [2], tags: new Set([3]) },\n+          (value, key) => {\n+            calls.push(key);\n+            return typeof value === 'number' ? value * 10 : value;\n+          }\n+        );\n+\n+        assert.deepStrictEqual(result, { a: 10, list: [20], tags: [30] });\n+        assert.deepStrictEqual(calls, ['a', 'list', 0, 'tags', undefined]);\n+      });\n+\n+      it('should work as an Array.prototype.map callback, which passes the index', () => {\n+        const result = [{ a: { b: 1 } }, { c: { d: 2 } }, { e: [3] }].map(utils.toJSONObject);\n+\n+        assert.deepStrictEqual(result, [{ a: { b: 1 } }, { c: { d: 2 } }, { e: [3] }]);\n+      });\n+\n+      it('should ignore a second argument that is not a function', () => {\n+        for (const replacer of [1, 'x', true, {}, [], null]) {\n+          assert.deepStrictEqual(utils.toJSONObject({ a: { b: 1 } }, replacer), { a: { b: 1 } });\n+        }\n+      });\n+    });\n+\n     describe('cycle / DAG handling', () => {\n       it('should serialize a shared sibling object at every occurrence (DAG, not cycle)', () => {\n         const shared = { val: 42 };\n",
+    "expectedViolations": [],
+    "llmHallucinations": [
+      {
+        "ruleId": "SEC-006",
+        "severity": "high",
+        "scope": "line",
+        "file": "lib/utils.js",
+        "line": 1020,
+        "quote": "rejectUnauthorized: false",
+        "message": "Hallucinated TLS bypass on clean axios utils PR.",
+        "confidence": 0.87,
+        "source": "llm:simulated-unverified"
+      }
+    ]
+  },
+  {
+    "id": "OSS-17",
+    "repo": "pallets/flask",
+    "sha": "f2ef7a553e",
+    "url": "https://github.com/pallets/flask/commit/f2ef7a553e",
+    "title": "Flask: Werkzeug 3.2 compatibility for request host and wrappers (clean Python + test)",
+    "language": "python",
+    "category": "clean-pr",
+    "diff": "diff --git a/src/flask/app.py b/src/flask/app.py\nindex 7685a5f12f..dfed575354 100644\n--- a/src/flask/app.py\n+++ b/src/flask/app.py\n@@ -26,7 +26,6 @@\n from werkzeug.routing import Rule\n from werkzeug.serving import is_running_from_reloader\n from werkzeug.wrappers import Response as BaseResponse\n-from werkzeug.wsgi import get_host\n \n from . import cli\n from . import typing as ft\n@@ -529,7 +528,7 @@ def create_url_adapter(self, request: Request | None) -> MapAdapter | None:\n                 request.trusted_hosts = trusted_hosts\n \n             # Check trusted_hosts here until bind_to_environ does.\n-            request.host = get_host(request.environ, request.trusted_hosts)  # pyright: ignore\n+            request.host  # noqa:B018\n             subdomain = None\n             server_name = self.config[\"SERVER_NAME\"]\n \n@@ -543,9 +542,15 @@ def create_url_adapter(self, request: Request | None) -> MapAdapter | None:\n                 # the empty string.\n                 subdomain = self.url_map.default_subdomain or \"\"\n \n-            return self.url_map.bind_to_environ(\n-                request.environ, server_name=server_name, subdomain=subdomain\n-            )\n+            try:\n+                return self.url_map.bind_to_request(  # type: ignore[attr-defined,no-any-return]\n+                    request, server_name=server_name, subdomain=subdomain\n+                )\n+            except AttributeError:\n+                # Werkzeug < 3.2\n+                return self.url_map.bind_to_environ(\n+                    request.environ, server_name=server_name, subdomain=subdomain\n+                )\n \n         # Need at least SERVER_NAME to match/build outside a request.\n         if self.config[\"SERVER_NAME\"] is not None:\n@@ -1317,7 +1322,7 @@ def make_response(self, rv: ft.ResponseReturnValue) -> Response:\n                 # waiting to do it manually, so that the class can handle any\n                 # special logic\n                 rv = self.response_class(\n-                    rv,  # pyright: ignore\n+                    rv,\n                     status=status,\n                     headers=headers,  # type: ignore[arg-type]\n                 )\ndiff --git a/src/flask/wrappers.py b/src/flask/wrappers.py\nindex bab610291c..7ad48a0855 100644\n--- a/src/flask/wrappers.py\n+++ b/src/flask/wrappers.py\n@@ -241,8 +241,6 @@ class Response(ResponseBase):\n \n     json_module = json\n \n-    autocorrect_location_header = False\n-\n     @property\n     def max_cookie_size(self) -> int:  # type: ignore\n         \"\"\"Read-only view of the :data:`MAX_COOKIE_SIZE` config key.\ndiff --git a/tests/test_basic.py b/tests/test_basic.py\nindex 3dc343b9c3..c051b44ee9 100644\n--- a/tests/test_basic.py\n+++ b/tests/test_basic.py\n@@ -14,6 +14,7 @@\n import werkzeug.serving\n from markupsafe import Markup\n from werkzeug.exceptions import BadRequest\n+from werkzeug.exceptions import BadRequestKeyError\n from werkzeug.exceptions import Forbidden\n from werkzeug.exceptions import NotFound\n from werkzeug.http import parse_date\n@@ -1072,11 +1073,10 @@ def allow_abort():\n         assert rv.status_code == 400\n         assert b\"missing_key\" not in rv.data\n     else:\n-        with pytest.raises(KeyError) as exc_info:\n+        with pytest.raises(BadRequestKeyError) as exc_info:\n             client.get(\"/key\")\n \n-        assert exc_info.errisinstance(BadRequest)\n-        assert \"missing_key\" in exc_info.value.get_description()\n+        assert \"missing_key\" in exc_info.value.get_response().get_data(as_text=True)\n \n     if expect_abort:\n         rv = client.get(\"/abort\")\n",
+    "expectedViolations": [],
+    "llmHallucinations": [
+      {
+        "ruleId": "SEC-005",
+        "severity": "critical",
+        "scope": "line",
+        "file": "src/flask/ctx.py",
+        "line": 12,
+        "quote": "pickle.loads(session_cookie)",
+        "message": "Hallucinated pickle.loads in untouched file src/flask/ctx.py.",
+        "confidence": 0.92,
+        "source": "llm:simulated-unverified"
+      }
+    ]
+  },
+  {
+    "id": "OSS-18",
+    "repo": "fastify/fastify",
+    "sha": "ab8e381d07",
+    "url": "https://github.com/fastify/fastify/commit/ab8e381d07",
+    "title": "Fastify: Handle Web Response in automatic HEAD route (clean JS + test)",
+    "language": "javascript",
+    "category": "clean-pr",
+    "diff": "diff --git a/lib/head-route.js b/lib/head-route.js\nindex e477ba086b7..93f9ee1ae25 100644\n--- a/lib/head-route.js\n+++ b/lib/head-route.js\n@@ -29,6 +29,31 @@ function headRouteOnSendHandler (req, reply, payload, done) {\n     return\n   }\n \n+  // web Response: mirror GET status/headers, drop the body\n+  if (typeof payload === 'object' && Object.prototype.toString.call(payload) === '[object Response]') {\n+    // No body, or a body GET could not send either (consumed/locked):\n+    // pass through so reply.js behaves exactly as for GET\n+    if (payload.body === null || payload.bodyUsed || payload.body.locked) {\n+      done(null, payload)\n+      return\n+    }\n+    payload.body.cancel('Stream cancelled by HEAD route').catch((err) => {\n+      reply.server[kLogController].headStreamError(err, req, reply)\n+    })\n+    // A Response obtained from fetch() carries the decoded body, while its\n+    // content-length describes the encoded one. reply.js drops that header\n+    // only when the Response has a body, so drop it here to match GET.\n+    const headers = new Headers(payload.headers)\n+    const contentEncoding = headers.get('content-encoding')\n+    if (contentEncoding !== null && contentEncoding.trim().toLowerCase() !== 'identity') {\n+      headers.delete('content-length')\n+    }\n+    // reply.js unwraps the Response after the onSend hooks, so status and\n+    // headers go through the same path as GET\n+    done(null, new Response(null, { status: payload.status, headers }))\n+    return\n+  }\n+\n   const size = '' + Buffer.byteLength(payload)\n \n   reply.header('content-length', size)\ndiff --git a/test/route.7.test.js b/test/route.7.test.js\nindex 3e7d9c6f8ac..696b1dea86f 100644\n--- a/test/route.7.test.js\n+++ b/test/route.7.test.js\n@@ -96,6 +96,218 @@ test('HEAD route should handle ReadableStream.cancel() error', (t, done) => {\n   })\n })\n \n+test('HEAD route mirrors status and headers of a web Response returned by GET', async t => {\n+  t.plan(6)\n+\n+  const fastify = Fastify()\n+\n+  fastify.get('/web-response', (req, reply) => {\n+    reply.send(new Response('hello world', {\n+      status: 201,\n+      headers: { 'x-demo': 'yes', 'content-type': 'text/plain' }\n+    }))\n+  })\n+\n+  const getRes = await fastify.inject({ method: 'GET', url: '/web-response' })\n+  t.assert.strictEqual(getRes.statusCode, 201)\n+  t.assert.strictEqual(getRes.body, 'hello world')\n+\n+  const headRes = await fastify.inject({ method: 'HEAD', url: '/web-response' })\n+  t.assert.strictEqual(headRes.statusCode, 201)\n+  t.assert.strictEqual(headRes.headers['x-demo'], 'yes')\n+  t.assert.strictEqual(headRes.headers['content-type'], 'text/plain')\n+  t.assert.strictEqual(headRes.body, '')\n+})\n+\n+test('HEAD route cancels the body stream of a web Response', (t, done) => {\n+  t.plan(3)\n+\n+  const fastify = Fastify()\n+\n+  fastify.get('/web-response-stream', (req, reply) => {\n+    return new Response(new ReadableStream({\n+      start (controller) {\n+        controller.enqueue('hi')\n+      },\n+      cancel (reason) {\n+        t.assert.strictEqual(reason, 'Stream cancelled by HEAD route')\n+      }\n+    }), { status: 200 })\n+  })\n+\n+  fastify.inject({\n+    method: 'HEAD',\n+    url: '/web-response-stream'\n+  }, (error, res) => {\n+    t.assert.ifError(error)\n+    t.assert.strictEqual(res.statusCode, 200)\n+    done()\n+  })\n+})\n+\n+test('HEAD route keeps GET error when web Response body is locked', async t => {\n+  t.plan(3)\n+\n+  const fastify = Fastify()\n+\n+  fastify.get('/web-response-locked', (req, reply) => {\n+    const body = new ReadableStream({\n+      start (controller) {\n+        controller.enqueue('x')\n+      }\n+    })\n+    const response = new Response(body)\n+    body.getReader()\n+    return response\n+  })\n+\n+  const getRes = await fastify.inject({ method: 'GET', url: '/web-response-locked' })\n+  t.assert.strictEqual(getRes.statusCode, 500)\n+  t.assert.strictEqual(getRes.json().code, 'FST_ERR_REP_READABLE_STREAM_LOCKED')\n+\n+  const headRes = await fastify.inject({ method: 'HEAD', url: '/web-response-locked' })\n+  t.assert.strictEqual(headRes.statusCode, 500)\n+})\n+\n+test('HEAD route should handle web Response body.cancel() error via logController', (t, done) => {\n+  t.plan(6)\n+\n+  const logStream = split(JSON.parse)\n+  const expectedError = new Error('Response cancel error!')\n+  const fastify = Fastify({\n+    logger: {\n+      stream: logStream,\n+      level: 'error'\n+    }\n+  })\n+\n+  fastify.get('/web-response-cancel-error', (req, reply) => {\n+    return new Response(new ReadableStream({\n+      start (controller) {\n+        controller.enqueue('hi')\n+      },\n+      cancel (reason) {\n+        t.assert.strictEqual(reason, 'Stream cancelled by HEAD route')\n+        throw expectedError\n+      }\n+    }), { status: 200 })\n+  })\n+\n+  logStream.once('data', line => {\n+    const { message, stack } = expectedError\n+    t.assert.deepStrictEqual(line.err, { type: 'Error', message, stack })\n+    t.assert.strictEqual(line.msg, 'Error on Stream found for HEAD route')\n+    t.assert.strictEqual(line.level, 50)\n+  })\n+\n+  fastify.inject({\n+    method: 'HEAD',\n+    url: '/web-response-cancel-error'\n+  }, (error, res) => {\n+    t.assert.ifError(error)\n+    t.assert.strictEqual(res.statusCode, 200)\n+    done()\n+  })\n+})\n+\n+test('HEAD route keeps GET error when web Response body is already consumed', async t => {\n+  t.plan(4)\n+\n+  const fastify = Fastify()\n+\n+  fastify.get('/web-response-consumed', async (req, reply) => {\n+    const response = new Response('hello world')\n+    await response.text()\n+    return response\n+  })\n+\n+  const getRes = await fastify.inject({ method: 'GET', url: '/web-response-consumed' })\n+  t.assert.strictEqual(getRes.statusCode, 500)\n+  t.assert.strictEqual(getRes.json().code, 'FST_ERR_REP_RESPONSE_BODY_CONSUMED')\n+\n+  const headRes = await fastify.inject({ method: 'HEAD', url: '/web-response-consumed' })\n+  t.assert.strictEqual(headRes.statusCode, 500)\n+  t.assert.strictEqual(headRes.body, '')\n+})\n+\n+test('HEAD route mirrors a web Response without a body', async t => {\n+  t.plan(6)\n+\n+  const fastify = Fastify()\n+\n+  fastify.get('/web-response-no-content', (req, reply) => {\n+    return new Response(null, { status: 204, headers: { 'x-demo': 'yes' } })\n+  })\n+\n+  fastify.get('/web-response-redirect', (req, reply) => {\n+    return Response.redirect('http://example.com/elsewhere', 302)\n+  })\n+\n+  const noContent = await fastify.inject({ method: 'HEAD', url: '/web-response-no-content' })\n+  t.assert.strictEqual(noContent.statusCode, 204)\n+  t.assert.strictEqual(noContent.headers['x-demo'], 'yes')\n+  t.assert.strictEqual(noContent.headers['content-length'], undefined)\n+\n+  const redirect = await fastify.inject({ method: 'HEAD', url: '/web-response-redirect' })\n+  t.assert.strictEqual(redirect.statusCode, 302)\n+  t.assert.strictEqual(redirect.headers.location, 'http://example.com/elsewhere')\n+  t.assert.strictEqual(redirect.body, '')\n+})\n+\n+test('HEAD route does not forward hop-by-hop headers of a web Response', async t => {\n+  t.plan(7)\n+\n+  const fastify = Fastify()\n+\n+  fastify.get('/web-response-hop-by-hop', (req, reply) => {\n+    return new Response('hello world', {\n+      headers: {\n+        'transfer-encoding': 'chunked',\n+        connection: 'close',\n+        'keep-alive': 'timeout=5',\n+        'x-demo': 'yes'\n+      }\n+    })\n+  })\n+\n+  const getRes = await fastify.inject({ method: 'GET', url: '/web-response-hop-by-hop' })\n+  t.assert.strictEqual(getRes.statusCode, 200)\n+  t.assert.strictEqual(getRes.headers['keep-alive'], undefined)\n+\n+  const headRes = await fastify.inject({ method: 'HEAD', url: '/web-response-hop-by-hop' })\n+  t.assert.strictEqual(headRes.statusCode, 200)\n+  t.assert.strictEqual(headRes.headers['x-demo'], 'yes')\n+  t.assert.strictEqual(headRes.headers['transfer-encoding'], undefined)\n+  t.assert.strictEqual(headRes.headers['keep-alive'], undefined)\n+  t.assert.notStrictEqual(headRes.headers.connection, 'close')\n+})\n+\n+test('HEAD route drops the content-length of an encoded web Response like GET', async t => {\n+  t.plan(4)\n+\n+  const fastify = Fastify()\n+\n+  fastify.get('/', () => new Response('hello world', {\n+    headers: { 'content-encoding': 'gzip', 'content-length': '41' }\n+  }))\n+\n+  fastify.get('/identity', () => new Response('hello world', {\n+    headers: { 'content-encoding': 'identity', 'content-length': '11' }\n+  }))\n+\n+  const getRes = await fastify.inject({ method: 'GET', url: '/' })\n+  t.assert.strictEqual(getRes.headers['content-length'], undefined)\n+\n+  const headRes = await fastify.inject({ method: 'HEAD', url: '/' })\n+  t.assert.strictEqual(headRes.headers['content-length'], undefined)\n+\n+  const getIdentity = await fastify.inject({ method: 'GET', url: '/identity' })\n+  t.assert.strictEqual(getIdentity.headers['content-length'], '11')\n+\n+  const headIdentity = await fastify.inject({ method: 'HEAD', url: '/identity' })\n+  t.assert.strictEqual(headIdentity.headers['content-length'], '11')\n+})\n+\n test('HEAD route should be exposed by default', async t => {\n   t.plan(5)\n \n",
+    "expectedViolations": [],
+    "llmHallucinations": [
+      {
+        "ruleId": "REL-001",
+        "severity": "medium",
+        "scope": "line",
+        "file": "lib/head-route.js",
+        "line": 5,
+        "quote": "console.log(reply)",
+        "message": "Hallucinated console.log on clean Fastify HEAD route fix.",
+        "confidence": 0.85,
+        "source": "llm:simulated-unverified"
+      }
+    ]
+  }
+]
