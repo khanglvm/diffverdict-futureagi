@@ -52,7 +52,7 @@ export function runLegacyRegexProposal(parsedFiles, rulesConfig) {
             scope: "line",
             file: file.newPath,
             line: lineNo,
-            quote: match[0],
+            quote: content.trim().slice(0, 120),
             message: `${rule.description} Found '${match[0].slice(0, 40)}'.`,
             confidence: 0.96,
             source: "legacy-regex"

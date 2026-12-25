@@ -8,39 +8,42 @@
       "id": "SEC-001",
       "severity": "critical",
       "description": "No hardcoded API keys, bearer tokens, or private key blocks in committed source.",
-      "pattern": "(?:sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA |EC )?PRIVATE KEY-----|api[_-]?key\\s*[:=]\\s*['\"][A-Za-z0-9_\\-]{16,}['\"])",
+      "pattern": "(?:sk-(?:live|proj|test)?[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|api[_-]?key\\s*[:=]\\s*['\"][A-Za-z0-9_\\-]{16,}['\"])",
       "excludePaths": ["tests/", "test/", ".test.", ".spec.", "fixtures/"]
     },
     {
       "id": "SEC-002",
       "severity": "critical",
       "description": "No raw SQL string interpolation, concatenation, or formatted SQL variables in query/execute calls; use parameterized queries.",
-      "pattern": "(?:query|execute)\\s*\\(\\s*`[^`]*(?:SELECT|INSERT|UPDATE|DELETE)[^`]*\\$\\{",
+      "pattern": "(?:query|execute|executemany|executescript)\\s*\\(\\s*(?:`[^`]*(?:SELECT|INSERT|UPDATE|DELETE)[^`]*\\$\\{|['\"][^'\"]*(?:SELECT|INSERT|UPDATE|DELETE)[^'\"]*['\"]\\s*(?:\\+|%|\\.format)|f['\"][^'\"]*(?:SELECT|INSERT|UPDATE|DELETE))",
       "excludePaths": ["tests/", "test/", ".test.", ".spec."]
     },
     {
       "id": "SEC-003",
       "severity": "high",
       "description": "No dynamic eval(), exec(), new Function(), vm.runInNewContext(), or unsanitized innerHTML/dangerouslySetInnerHTML assignments.",
-      "pattern": "(?:\\beval\\s*\\(|\\bnew\\s+Function\\s*\\(|\\.innerHTML\\s*=)",
+      "pattern": "(?:\\beval\\s*\\(|\\bnew\\s+Function\\s*\\(|\\bvm\\.runIn(?:New|This)?Context\\s*\\(|\\.(?:innerHTML|outerHTML)\\s*=|\\bdangerouslySetInnerHTML\\b|(?:^|[^.\\w])exec\\s*\\(\\s*[A-Za-z_])",
       "excludePaths": ["tests/", "test/", ".test.", ".spec."]
     },
     {
       "id": "SEC-004",
       "severity": "critical",
       "description": "No OS command injection via dynamic child_process.exec(), spawn(shell:true), os.system(), or subprocess(shell=True).",
+      "pattern": "(?:(?:^|[^.\\w])(?:child_process\\.|cp\\.)?exec(?:Sync)?\\s*\\(\\s*['\"`]|\\bspawn(?:Sync)?\\s*\\([^)]*shell\\s*:\\s*true|\\bos\\.(?:system|popen)\\s*\\(|\\bsubprocess\\.\\w+\\s*\\([^)]*shell\\s*=\\s*True)",
       "excludePaths": ["tests/", "test/", ".test.", ".spec."]
     },
     {
       "id": "SEC-005",
       "severity": "critical",
       "description": "No unsafe deserialization (node-serialize, pickle.load/loads, yaml.load without SafeLoader) or XML XXE (noent: true).",
+      "pattern": "(?:\\bunserialize\\s*\\(|\\bpickle\\.loads?\\s*\\(|\\byaml\\.load(?:_all)?\\s*\\(|\\b(?:noent|resolveExternals|processEntities|externalEntities)\\s*:\\s*true)",
       "excludePaths": ["tests/", "test/", ".test.", ".spec."]
     },
     {
       "id": "SEC-006",
       "severity": "high",
       "description": "No unvalidated user-controlled SSRF outbound requests or disabled TLS certificate validation (rejectUnauthorized: false / verify=False).",
+      "pattern": "(?:\\b(?:axios|needle|got|request|http|https|superagent)\\.(?:get|post|put|patch|delete|head|request)\\s*\\([^)]*req\\.|\\bfetch\\s*\\([^)]*req\\.|\\brejectUnauthorized\\s*:\\s*false|\\bverify\\s*=\\s*False)",
       "excludePaths": ["tests/", "test/", ".test.", ".spec."]
     },
     {

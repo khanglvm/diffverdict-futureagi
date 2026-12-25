@@ -4,14 +4,16 @@ const JS_TS_EXTS = new Set([".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"]);
 const TEMPLATE_SCRIPT_EXTS = new Set([".ejs", ".html", ".htm", ".vue", ".svelte"]);
 const PYTHON_EXTS = new Set([".py"]);
 
-const SQL_VERB_RE = /\b(?:SELECT|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b/i;
+const SQL_VERB_RE = /\b(?:SELECT\b[\s\S]*\bFROM\b|INSERT\s+INTO\b|UPDATE\s+\w+\s+SET\b|DELETE\s+FROM\b)/i;
 const SECRET_LITERAL_RE =
   /(?:sk-(?:live|proj|test)?[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/;
 const SECRET_KEY_NAME_RE = /^(?:api[_-]?key|secret[_-]?key|access[_-]?key[_-]?id|private[_-]?key|auth[_-]?token|jwt[_-]?secret)$/i;
 
 const SQL_SINK_METHODS = new Set(["query", "execute", "raw", "exec", "prepare", "all", "get", "run"]);
+const NON_SQL_RECEIVERS = new Set(["cache", "map", "store", "redis", "headers", "params", "cookies", "session", "searchparams", "urlsearchparams", "localstorage", "sessionstorage"]);
 const CMD_SINK_NAMES = new Set(["exec", "execSync"]);
-const HTTP_CLIENT_METHODS = new Set(["get", "post", "put", "delete", "request", "fetch"]);
+const HTTP_CLIENT_NAMES = new Set(["fetch", "axios", "got", "needle", "request", "superagent", "http", "https", "undici"]);
+const HTTP_CLIENT_METHODS = new Set(["get", "post", "put", "delete", "patch", "head", "request", "fetch"]);
 
 function getExt(filePath) {
   const idx = filePath.lastIndexOf(".");
@@ -421,8 +423,9 @@ function analyzeJsTsAst(ast, lineOffset, file, rulesConfig, findings) {
     CallExpression(node) {
       const { full, prop } = getCalleeName(node.callee);
 
-      // SEC-002: SQL Injection (direct template/concat OR variable taint)
-      if (SQL_SINK_METHODS.has(prop) && node.arguments.length > 0) {
+      // SEC-002: SQL Injection (direct template/concat OR variable taint, ignoring cache/map receivers)
+      const receiverRoot = full.includes(".") ? full.split(".")[0].toLowerCase() : "";
+      if (SQL_SINK_METHODS.has(prop) && !NON_SQL_RECEIVERS.has(receiverRoot) && node.arguments.length > 0) {
         const firstArg = node.arguments[0];
         if (isDynamicSqlExpr(firstArg, taintedSqlVars)) {
           emitIfAdded(node, {
@@ -434,14 +437,16 @@ function analyzeJsTsAst(ast, lineOffset, file, rulesConfig, findings) {
         }
       }
 
-      // SEC-003: Dynamic code execution (eval, mathjs.eval, vm.runInNewContext/runInContext)
+      // SEC-003: Dynamic code or expression evaluation (eval, vm.runIn*, math/expr evaluators)
       if (
         full === "eval" ||
         full === "globalThis.eval" ||
         full === "window.eval" ||
-        full === "mathjs.eval" ||
+        prop === "eval" ||
+        (prop === "evaluate" && /(?:math|expr|parser|formula)/i.test(receiverRoot) && node.arguments.length > 0 && isDynamicExpression(node.arguments[0])) ||
         full === "vm.runInContext" ||
-        full === "vm.runInNewContext"
+        full === "vm.runInNewContext" ||
+        full === "vm.runInThisContext"
       ) {
         emitIfAdded(node, {
           ruleId: "SEC-003",
@@ -451,8 +456,11 @@ function analyzeJsTsAst(ast, lineOffset, file, rulesConfig, findings) {
         });
       }
 
-      // SEC-004: OS Command injection (exec / execSync / spawn shell:true)
-      if (CMD_SINK_NAMES.has(prop) && (full === prop || full.includes("child_process") || full.includes("cp."))) {
+      // SEC-004: OS Command injection (exec / execSync / spawn shell:true, including aliased imports)
+      if (
+        (CMD_SINK_NAMES.has(prop) && (full === prop || /(?:child_process|childprocess|proc|cmd|^cp)$/i.test(receiverRoot))) ||
+        (full === prop && /(?:^exec|execsync)$/i.test(prop) && prop !== "execFile" && prop !== "execFileSync")
+      ) {
         const cmdArg = node.arguments[0];
         if (isDynamicExpression(cmdArg)) {
           emitIfAdded(node, {
@@ -478,40 +486,39 @@ function analyzeJsTsAst(ast, lineOffset, file, rulesConfig, findings) {
       }
 
       // SEC-005: Unsafe deserialization & XXE
-      if (prop === "unserialize" && (full.includes("serialize") || full === "unserialize")) {
+      if (prop === "unserialize" || (prop === "deserialize" && /serialize/i.test(receiverRoot))) {
         emitIfAdded(node, {
           ruleId: "SEC-005",
           defaultSeverity: "critical",
           message: `Unsafe deserialization via ${full}() can execute arbitrary code.`,
-          quoteHint: "unserialize("
+          quoteHint: `${prop}(`
         });
       }
-      if (prop === "parseXmlString" || prop === "parseXml") {
+      if (/xml/i.test(prop) && node.arguments.length >= 2) {
         const optsArg = node.arguments[1];
-        const hasNoent =
+        const hasExternalEntities =
           optsArg?.type === "ObjectExpression" &&
           optsArg.properties.some(
             (p) =>
               p.type === "ObjectProperty" &&
-              (p.key?.name === "noent" || p.key?.value === "noent") &&
+              ["noent", "resolveExternals", "loadExternalDtd"].includes(p.key?.name || p.key?.value) &&
               p.value?.type === "BooleanLiteral" &&
               p.value.value === true
           );
-        if (hasNoent) {
+        if (hasExternalEntities) {
           emitIfAdded(node, {
             ruleId: "SEC-005",
             defaultSeverity: "critical",
-            message: `XML parser called with { noent: true } enables XXE external entity expansion.`,
+            message: `XML parser called with external entity expansion enabled (${full}).`,
             quoteHint: "noent"
           });
         }
       }
 
-      // SEC-006: SSRF via unvalidated request-derived URL
-      if (
-        (HTTP_CLIENT_METHODS.has(prop) && (full.startsWith("needle.") || full.startsWith("axios.") || full.startsWith("http.") || full.startsWith("https.") || full === "fetch")) &&
-        node.arguments.length > 0
-      ) {
+      // SEC-006: SSRF via unvalidated request-derived URL across common HTTP clients
+      const isDirectHttpClient = HTTP_CLIENT_NAMES.has(full.toLowerCase());
+      const isHttpClientMethod = HTTP_CLIENT_METHODS.has(prop) && HTTP_CLIENT_NAMES.has(receiverRoot);
+      if ((isDirectHttpClient || isHttpClientMethod) && node.arguments.length > 0) {
         const urlArg = node.arguments[0];
         const isTaintedUrl =
           isRequestInputExpr(urlArg) ||
@@ -653,6 +660,42 @@ function stripPythonComment(line) {
   return line;
 }
 
+/**
+ * Replace contents of single- and double-quoted Python string literals with spaces
+ * so call-sink checks (eval, exec, os.system, subprocess) never match text inside strings.
+ */
+function maskPythonStrings(code) {
+  let out = "";
+  let inSingle = false;
+  let inDouble = false;
+  let escaped = false;
+  for (let i = 0; i < code.length; i += 1) {
+    const ch = code[i];
+    if (escaped) {
+      out += " ";
+      escaped = false;
+      continue;
+    }
+    if ((inSingle || inDouble) && ch === "\\") {
+      out += " ";
+      escaped = true;
+      continue;
+    }
+    if (!inDouble && ch === "'") {
+      inSingle = !inSingle;
+      out += ch;
+      continue;
+    }
+    if (!inSingle && ch === '"') {
+      inDouble = !inDouble;
+      out += ch;
+      continue;
+    }
+    out += inSingle || inDouble ? " " : ch;
+  }
+  return out;
+}
+
 function analyzePythonFile(file, rulesConfig) {
   const findings = [];
   if (isTestPath(file.newPath)) return findings;
@@ -753,8 +796,10 @@ function analyzePythonFile(file, rulesConfig) {
       }
     }
 
-    // SEC-003: Python eval() / exec()
-    const pyExecMatch = code.match(/(?:^|[^.\w])(eval|exec)\s*\(/);
+    const codeNoStrings = maskPythonStrings(code);
+
+    // SEC-003: Python eval() / exec() (outside strings and comments)
+    const pyExecMatch = codeNoStrings.match(/(?:^|[^.\w])(eval|exec)\s*\(/);
     if (pyExecMatch) {
       emitPy(lineNo, {
         ruleId: "SEC-003",
@@ -765,14 +810,14 @@ function analyzePythonFile(file, rulesConfig) {
     }
 
     // SEC-004: OS command injection (os.system, os.popen, subprocess.* with shell=True)
-    if (/\bos\.(?:system|popen)\s*\(/.test(code)) {
+    if (/\bos\.(?:system|popen)\s*\(/.test(codeNoStrings)) {
       emitPy(lineNo, {
         ruleId: "SEC-004",
         defaultSeverity: "critical",
         message: "Shell command execution via os.system()/os.popen(); use subprocess.run with argument list and shell=False.",
         quoteHint: "os.system("
       });
-    } else if (/\bsubprocess\.(?:run|Popen|call|check_output|check_call)\s*\(/.test(code) && /shell\s*=\s*True/.test(code)) {
+    } else if (/\bsubprocess\.(?:run|Popen|call|check_output|check_call)\s*\(/.test(codeNoStrings) && /shell\s*=\s*True/.test(codeNoStrings)) {
       emitPy(lineNo, {
         ruleId: "SEC-004",
         defaultSeverity: "critical",

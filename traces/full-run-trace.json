@@ -3,67 +3,25 @@
   "sdk": "@traceai/fi-core@1.4.2",
   "semantic_conventions": "@traceai/fi-semantic-conventions@1.3.0",
   "project_name": "diffverdict-pr-agent",
-  "project_type": "experiment",
-  "project_version_name": "v2.0.0-demo",
-  "eval_tags": [
-    {
-      "type": "OBSERVATION_SPAN_TYPE",
-      "value": "LLM",
-      "eval_name": "groundedness",
-      "custom_eval_name": "diffverdict_groundedness"
-    },
-    {
-      "type": "OBSERVATION_SPAN_TYPE",
-      "value": "AGENT",
-      "eval_name": "factual_accuracy",
-      "custom_eval_name": "diffverdict_factual_accuracy"
-    }
-  ],
+  "project_type": "observe",
+  "project_version_name": null,
+  "eval_tags": [],
   "default_fi_endpoint": "https://api.futureagi.com/tracer/v1/traces",
   "export_targets": [
     "in_memory_otel"
   ],
-  "trace_id": "8ee020b7ecd7444aa6728716bf32fc3e",
-  "started_at": "2026-12-25T03:58:20.117Z",
+  "trace_id": "2e1f127802874264b3ac59eb72bf5354",
+  "started_at": "2026-12-25T05:37:51.192Z",
   "span_count": 7,
   "spans": [
     {
-      "trace_id": "8ee020b7ecd7444aa6728716bf32fc3e",
-      "span_id": "02595af89a2149c2",
-      "parent_span_id": null,
-      "name": "diffverdict.review_pr",
-      "start_time_ms": 1798171100136,
-      "end_time_ms": 1798171100144,
-      "duration_ms": 8.398,
-      "status": {
-        "code": "OK",
-        "message": ""
-      },
-      "attributes": {
-        "fi.span.kind": "AGENT",
-        "fi.project.name": "diffverdict-pr-agent",
-        "fi.project.type": "experiment",
-        "pr.id": "OSS-01:OWASP/NodeGoat@c28fd67dbc",
-        "input.value": "OSS-01:OWASP/NodeGoat@c28fd67dbc (879 bytes)",
-        "agent.analyzer_mode": "ast",
-        "agent.grounding_gate_enabled": true,
-        "agent.legacy_line_bug": false,
-        "output.value": "{\"verdict\":\"BLOCK\",\"verifiedFindings\":3,\"hallucinationsBlocked\":1}",
-        "verdict.decision": "BLOCK",
-        "eval.faithfulness": 1,
-        "eval.fi_local_faithfulness": 0.3333,
-        "eval.total_latency_ms": 27.07
-      },
-      "events": []
-    },
-    {
-      "trace_id": "8ee020b7ecd7444aa6728716bf32fc3e",
-      "span_id": "e0ab30d799c74a44",
-      "parent_span_id": "02595af89a2149c2",
+      "trace_id": "2e1f127802874264b3ac59eb72bf5354",
+      "span_id": "0820621a1d5a45f7",
+      "parent_span_id": "8693bb1603e940be",
       "name": "tool.parse_unified_diff",
-      "start_time_ms": 1798171100137,
-      "end_time_ms": 1798171100137,
-      "duration_ms": 0.43,
+      "start_time_ms": 1798177071284,
+      "end_time_ms": 1798177071284,
+      "duration_ms": 0.305,
       "status": {
         "code": "OK",
         "message": ""
@@ -71,7 +29,7 @@
       "attributes": {
         "fi.span.kind": "TOOL",
         "fi.project.name": "diffverdict-pr-agent",
-        "fi.project.type": "experiment",
+        "fi.project.type": "observe",
         "diff.bytes": 879,
         "diff.files_changed": 1,
         "diff.added_lines": 10
@@ -79,34 +37,44 @@
       "events": []
     },
     {
-      "trace_id": "8ee020b7ecd7444aa6728716bf32fc3e",
-      "span_id": "def6bceb500d49cf",
-      "parent_span_id": "02595af89a2149c2",
-      "name": "tool.recall_episodic_memory",
-      "start_time_ms": 1798171100137,
-      "end_time_ms": 1798171100137,
-      "duration_ms": 0.08,
+      "trace_id": "2e1f127802874264b3ac59eb72bf5354",
+      "span_id": "8693bb1603e940be",
+      "parent_span_id": null,
+      "name": "diffverdict.review_pr",
+      "start_time_ms": 1798177071284,
+      "end_time_ms": 1798177071391,
+      "duration_ms": 106.516,
       "status": {
         "code": "OK",
         "message": ""
       },
       "attributes": {
-        "fi.span.kind": "TOOL",
+        "fi.span.kind": "AGENT",
         "fi.project.name": "diffverdict-pr-agent",
-        "fi.project.type": "experiment",
-        "memory.active_waivers": 0,
-        "memory.prior_episodes": 0
+        "fi.project.type": "observe",
+        "pr.id": "OSS-01:OWASP/NodeGoat@c28fd67dbc",
+        "input.value": "diff --git a/app/routes/contributions.js b/app/routes/contributions.js\nindex f3afe6e927..efccb669d2 100644\n--- a/app/routes/contributions.js\n+++ b/app/routes/contributions.js\n@@ -20,11 +20,19 @@ function ContributionsHandler(db) {\n     };\n \n     this.handleContributionsUpdate = function(req, res, next) {\n-        // Code fixed to prevent injection attacks\n+\n+        /*jslint evil: true */\n+        // Insecure use of eval() to parse inputs\n+        var preTax = eval(req.body.preTax);\n+        var afterTax = eval(req.body.afterTax);\n+        var roth = eval(req.body.roth);\n+\n+        /*\n+        //Fix for A1 -1 SSJS Injection attacks - uses alternate method to eval\n         var preTax = parseInt(req.body.preTax);\n         var afterTax = parseInt(req.body.afterTax);\n         var roth = parseInt(req.body.roth);\n-\n+        */\n         var userId = req.session.userId;\n \n \n",
+        "agent.analyzer_mode": "ast",
+        "agent.grounding_gate_enabled": true,
+        "agent.legacy_line_bug": false,
+        "output.value": "{\"verdict\":\"BLOCK\",\"faithfulnessGatePassed\":true,\"verifiedFindings\":[{\"ruleId\":\"SEC-003\",\"severity\":\"high\",\"file\":\"app/routes/contributions.js\",\"line\":26,\"quote\":\"var preTax = eval(req.body.preTax);\",\"message\":\"Dynamic code execution via eval() allows arbitrary code injection.\"},{\"ruleId\":\"SEC-003\",\"severity\":\"high\",\"file\":\"app/routes/contributions.js\",\"line\":27,\"quote\":\"var afterTax = eval(req.body.afterTax);\",\"message\":\"Dynamic code execution via eval() allows arbitrary code injection.\"},{\"ruleId\":\"SEC-003\",\"severity\":\"high\",\"file\":\"app/routes/contributions.js\",\"line\":28,\"quote\":\"var roth = eval(req.body.roth);\",\"message\":\"Dynamic code execution via eval() allows arbitrary code injection.\"}],\"hallucinationsBlocked\":1}",
+        "verdict.decision": "BLOCK",
+        "eval.faithfulness": 1,
+        "eval.min_faithfulness": 0.9,
+        "eval.faithfulness_gate_passed": true,
+        "eval.fi_local_faithfulness": 0.3333,
+        "eval.total_latency_ms": 197.601
       },
       "events": []
     },
     {
-      "trace_id": "8ee020b7ecd7444aa6728716bf32fc3e",
-      "span_id": "62c170c66c0f4503",
-      "parent_span_id": "02595af89a2149c2",
-      "name": "tool.ast_static_analysis",
-      "start_time_ms": 1798171100137,
-      "end_time_ms": 1798171100142,
-      "duration_ms": 4.857,
+      "trace_id": "2e1f127802874264b3ac59eb72bf5354",
+      "span_id": "1f2617fef1944542",
+      "parent_span_id": "8693bb1603e940be",
+      "name": "tool.recall_episodic_memory",
+      "start_time_ms": 1798177071292,
+      "end_time_ms": 1798177071292,
+      "duration_ms": 0.044,
       "status": {
         "code": "OK",
         "message": ""
@@ -114,7 +82,29 @@
       "attributes": {
         "fi.span.kind": "TOOL",
         "fi.project.name": "diffverdict-pr-agent",
-        "fi.project.type": "experiment",
+        "fi.project.type": "observe",
+        "memory.active_waivers": 0,
+        "memory.prior_episodes": 0,
+        "memory.persistent": true
+      },
+      "events": []
+    },
+    {
+      "trace_id": "2e1f127802874264b3ac59eb72bf5354",
+      "span_id": "95aa665ea3b24610",
+      "parent_span_id": "8693bb1603e940be",
+      "name": "tool.ast_static_analysis",
+      "start_time_ms": 1798177071292,
+      "end_time_ms": 1798177071338,
+      "duration_ms": 46.434,
+      "status": {
+        "code": "OK",
+        "message": ""
+      },
+      "attributes": {
+        "fi.span.kind": "TOOL",
+        "fi.project.name": "diffverdict-pr-agent",
+        "fi.project.type": "observe",
         "analyzer.mode": "ast",
         "rules.count": 9,
         "candidates.static_count": 3
@@ -122,45 +112,36 @@
       "events": []
     },
     {
-      "trace_id": "8ee020b7ecd7444aa6728716bf32fc3e",
-      "span_id": "881408fcd59b4f62",
-      "parent_span_id": "02595af89a2149c2",
-      "name": "llm.propose_candidate_findings",
-      "start_time_ms": 1798171100142,
-      "end_time_ms": 1798171100142,
-      "duration_ms": 0.453,
+      "trace_id": "2e1f127802874264b3ac59eb72bf5354",
+      "span_id": "41fafda3b5024f72",
+      "parent_span_id": "8693bb1603e940be",
+      "name": "tool.deterministic_review_pass",
+      "start_time_ms": 1798177071374,
+      "end_time_ms": 1798177071374,
+      "duration_ms": 0.3,
       "status": {
         "code": "OK",
         "message": ""
       },
       "attributes": {
-        "fi.span.kind": "LLM",
+        "fi.span.kind": "TOOL",
         "fi.project.name": "diffverdict-pr-agent",
-        "fi.project.type": "experiment",
-        "diff.context": "diff --git a/app/routes/contributions.js b/app/routes/contributions.js\nindex f3afe6e927..efccb669d2 100644\n--- a/app/routes/contributions.js\n+++ b/app/routes/contributions.js\n@@ -20,11 +20,19 @@ function ContributionsHandler(db) {\n     };\n \n     this.handleContributionsUpdate = function(req, res, next) {\n-        // Code fixed to prevent injection attacks\n+\n+        /*jslint evil: true */\n+        // Insecure use of eval() to parse inputs\n+        var preTax = eval(req.body.preTax);\n+        var afterTax = eval(req.body.afterTax);\n+        var roth = eval(req.body.roth);\n+\n+        /*\n+        //Fix for A1 -1 SSJS Injection attacks - uses alternate method to eval\n         var preTax = parseInt(req.body.preTax);\n         var afterTax = parseInt(req.body.afterTax);\n         var roth = parseInt(req.body.roth);\n-\n+        */\n         var userId = req.session.userId;\n \n \n",
-        "input.value": "Review OSS-01:OWASP/NodeGoat@c28fd67dbc (1 files, +10 lines)",
-        "gen_ai.provider.name": "none",
-        "gen_ai.request.model": "ast-deterministic-only",
-        "gen_ai.usage.input_tokens": 0,
-        "gen_ai.usage.output_tokens": 0,
-        "gen_ai.usage.total_tokens": 0,
-        "gen_ai.cost.total": 0,
-        "output.value": "{\"staticCandidates\":3,\"llmCandidates\":0,\"injectedCandidates\":1}",
-        "llm.executed": false,
-        "llm.latency_ms": 0.005,
-        "llm.schema_valid": true,
+        "fi.project.type": "observe",
+        "review.mode": "deterministic-only",
+        "candidates.static_count": 3,
+        "candidates.injected_count": 1,
         "candidates.total": 4
       },
       "events": []
     },
     {
-      "trace_id": "8ee020b7ecd7444aa6728716bf32fc3e",
-      "span_id": "7096282ba4f149aa",
-      "parent_span_id": "02595af89a2149c2",
+      "trace_id": "2e1f127802874264b3ac59eb72bf5354",
+      "span_id": "131e865ba1cf4de1",
+      "parent_span_id": "8693bb1603e940be",
       "name": "guardrail.verify_citations_and_faithfulness",
-      "start_time_ms": 1798171100143,
-      "end_time_ms": 1798171100144,
-      "duration_ms": 1.151,
+      "start_time_ms": 1798177071374,
+      "end_time_ms": 1798177071390,
+      "duration_ms": 15.738,
       "status": {
         "code": "OK",
         "message": ""
@@ -168,7 +149,7 @@
       "attributes": {
         "fi.span.kind": "GUARDRAIL",
         "fi.project.name": "diffverdict-pr-agent",
-        "fi.project.type": "experiment",
+        "fi.project.type": "observe",
         "guardrail.enabled": true,
         "guardrail.verified_count": 3,
         "guardrail.hallucinations_blocked": 1,
@@ -179,7 +160,7 @@
       "events": [
         {
           "name": "hallucination_blocked",
-          "timestamp_ms": 1798171100144,
+          "timestamp_ms": 1798177071390,
           "attributes": {
             "ruleId": "SEC-002",
             "file": "app/routes/contributions.js",
@@ -191,13 +172,13 @@
       ]
     },
     {
-      "trace_id": "8ee020b7ecd7444aa6728716bf32fc3e",
-      "span_id": "3fbf3759b1bb42b2",
-      "parent_span_id": "02595af89a2149c2",
+      "trace_id": "2e1f127802874264b3ac59eb72bf5354",
+      "span_id": "03be741fe8c74d3d",
+      "parent_span_id": "8693bb1603e940be",
       "name": "evaluator.emit_merge_verdict",
-      "start_time_ms": 1798171100144,
-      "end_time_ms": 1798171100144,
-      "duration_ms": 0.053,
+      "start_time_ms": 1798177071390,
+      "end_time_ms": 1798177071390,
+      "duration_ms": 0.094,
       "status": {
         "code": "OK",
         "message": ""
@@ -205,12 +186,14 @@
       "attributes": {
         "fi.span.kind": "EVALUATOR",
         "fi.project.name": "diffverdict-pr-agent",
-        "fi.project.type": "experiment",
+        "fi.project.type": "observe",
         "verdict.decision": "BLOCK",
         "eval.faithfulness": 1,
+        "eval.min_faithfulness": 0.9,
+        "eval.faithfulness_gate_passed": true,
         "eval.fi_local_faithfulness": 0.3333,
         "eval.cloud_executed": false,
-        "eval.total_latency_ms": 27.07
+        "eval.total_latency_ms": 197.601
       },
       "events": []
     }

@@ -10,14 +10,16 @@ import {
   EvalTagType,
   EvalSpanKind,
   EvalName,
+  ModelChoices,
   SimpleSpanProcessor,
+  BatchSpanProcessor,
   createSpanExporter,
   resolveTraceEndpoint,
   redactPiiInValue
 } from "@traceai/fi-core";
 import { SemanticConventions, FISpanKind } from "@traceai/fi-semantic-conventions";
 
-export { FISpanKind, SemanticConventions, ProjectType };
+export { FISpanKind, SemanticConventions, ProjectType, ModelChoices };
 
 function hrTimeToMs(hrTime) {
   return hrTime[0] * 1000 + hrTime[1] / 1_000_000;
@@ -49,31 +51,45 @@ function normalizeProjectType(projectType) {
   return ProjectType.OBSERVE;
 }
 
-function defaultExperimentEvalTags() {
-  return [
-    new EvalTag({
-      type: EvalTagType.OBSERVATION_SPAN,
-      value: EvalSpanKind.LLM,
-      eval_name: EvalName.GROUNDEDNESS,
-      custom_eval_name: "diffverdict_groundedness",
-      mapping: {
-        input: SemanticConventions.INPUT_VALUE,
-        output: SemanticConventions.OUTPUT_VALUE,
-        context: "diff.context"
-      }
-    }),
-    new EvalTag({
+/**
+ * Create and validate Future AGI EvalTags using EvalTag.create().
+ * Only called when Future AGI credentials are configured (or in explicit validation tests).
+ * Groundedness mapping uses only the valid keys ("input" and "output").
+ */
+export async function createDefaultExperimentEvalTags({
+  model = ModelChoices.TURING_FLASH,
+  includeLlmGroundedness = true
+} = {}) {
+  const tags = [];
+  if (includeLlmGroundedness) {
+    tags.push(
+      await EvalTag.create({
+        type: EvalTagType.OBSERVATION_SPAN,
+        value: EvalSpanKind.LLM,
+        eval_name: EvalName.GROUNDEDNESS,
+        custom_eval_name: "diffverdict_groundedness",
+        model,
+        mapping: {
+          input: SemanticConventions.INPUT_VALUE,
+          output: SemanticConventions.OUTPUT_VALUE
+        }
+      })
+    );
+  }
+  tags.push(
+    await EvalTag.create({
       type: EvalTagType.OBSERVATION_SPAN,
       value: EvalSpanKind.AGENT,
       eval_name: EvalName.FACTUAL_ACCURACY,
       custom_eval_name: "diffverdict_factual_accuracy",
+      model,
       mapping: {
         input: SemanticConventions.INPUT_VALUE,
-        output: SemanticConventions.OUTPUT_VALUE,
-        context: "diff.context"
+        output: SemanticConventions.OUTPUT_VALUE
       }
     })
-  ];
+  );
+  return tags;
 }
 
 function sanitizeAttributeValue(value) {
@@ -105,25 +121,56 @@ function sanitizeAttributes(attrs = {}) {
 
 /**
  * Official Future AGI TraceAI + OpenTelemetry recorder.
- * Uses @traceai/fi-core's register(), FITracerProvider, EvalTag, createSpanExporter(),
- * and @traceai/fi-semantic-conventions (FISpanKind, SemanticConventions).
+ * Uses @traceai/fi-core's register(), FITracerProvider, EvalTag.create(), BatchSpanProcessor,
+ * createSpanExporter(), and @traceai/fi-semantic-conventions.
  *
- * Always captures finished OpenTelemetry ReadableSpans locally via InMemorySpanExporter
- * for reproducible JSON/OTLP artifacts, and streams live traces to:
- *  - Future AGI (when FI_API_KEY and FI_SECRET_KEY are set)
- *  - Any standard OTLP/HTTP collector (when OTEL_EXPORTER_OTLP_ENDPOINT or otlpEndpoint is set)
+ * Offline-safe by default: when FI_API_KEY and FI_SECRET_KEY are absent, runs strictly in
+ * local OBSERVE mode with zero EvalTags and zero outbound calls to api.futureagi.com.
  */
 export class TraceAIRecorder {
+  static async create(options = {}) {
+    const fiApiKey = process.env.FI_API_KEY;
+    const fiSecretKey = process.env.FI_SECRET_KEY;
+    const hasFiKeys = Boolean(options.enableFutureAgiExport !== false && fiApiKey && fiSecretKey);
+    const requestedType = normalizeProjectType(options.projectType);
+
+    let validatedEvalTags = [];
+    if (hasFiKeys && requestedType === ProjectType.EXPERIMENT) {
+      validatedEvalTags = options.evalTags
+        ? options.evalTags
+        : await createDefaultExperimentEvalTags({
+            includeLlmGroundedness: options.includeLlmGroundedness !== false
+          });
+    }
+
+    return new TraceAIRecorder({
+      ...options,
+      _resolvedEvalTags: validatedEvalTags,
+      _hasFiKeys: hasFiKeys
+    });
+  }
+
   constructor({
     projectName = "diffverdict-pr-agent",
     projectType = ProjectType.OBSERVE,
     projectVersionName = "v2.0.0",
     evalTags = null,
     otlpEndpoint = null,
-    enableFutureAgiExport = true
+    enableFutureAgiExport = true,
+    _resolvedEvalTags = null,
+    _hasFiKeys = null
   } = {}) {
+    const fiApiKey = process.env.FI_API_KEY;
+    const fiSecretKey = process.env.FI_SECRET_KEY;
+    const hasFiKeys = _hasFiKeys !== null
+      ? _hasFiKeys
+      : Boolean(enableFutureAgiExport && fiApiKey && fiSecretKey);
+
     this.projectName = projectName;
-    this.projectType = normalizeProjectType(projectType);
+    this.requestedProjectType = normalizeProjectType(projectType);
+    // Only attach ProjectType.EXPERIMENT and EvalTags when FI keys are set,
+    // so offline runs never fire unauthenticated network calls to api.futureagi.com.
+    this.projectType = hasFiKeys ? this.requestedProjectType : ProjectType.OBSERVE;
     this.projectVersionName = projectVersionName;
     this.startedAtIso = new Date().toISOString();
     this.inMemoryExporter = new InMemorySpanExporter();
@@ -132,11 +179,9 @@ export class TraceAIRecorder {
 
     const processors = [new SimpleSpanProcessor(this.inMemoryExporter)];
 
-    const fiApiKey = process.env.FI_API_KEY;
-    const fiSecretKey = process.env.FI_SECRET_KEY;
     this.fiEndpoint = resolveTraceEndpoint(process.env.FI_OTLP_ENDPOINT);
 
-    if (enableFutureAgiExport && fiApiKey && fiSecretKey) {
+    if (hasFiKeys) {
       const fiExporter = createSpanExporter({
         endpoint: this.fiEndpoint,
         headers: {
@@ -144,14 +189,14 @@ export class TraceAIRecorder {
           "x-secret-key": fiSecretKey
         }
       });
-      processors.push(new SimpleSpanProcessor(fiExporter));
+      processors.push(new BatchSpanProcessor(fiExporter));
       this.exportTargets.push(`future_agi_otlp:${this.fiEndpoint}`);
     }
 
     const customOtlp = otlpEndpoint || process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
     if (customOtlp) {
       const otlpExporter = new OTLPTraceExporter({ url: customOtlp });
-      processors.push(new SimpleSpanProcessor(otlpExporter));
+      processors.push(new BatchSpanProcessor(otlpExporter));
       this.exportTargets.push(`otlp_http:${customOtlp}`);
     }
 
@@ -163,9 +208,9 @@ export class TraceAIRecorder {
       verbose: false
     };
 
-    if (this.projectType === ProjectType.EXPERIMENT) {
+    if (hasFiKeys && this.projectType === ProjectType.EXPERIMENT) {
       registerOptions.projectVersionName = this.projectVersionName;
-      registerOptions.evalTags = evalTags ?? defaultExperimentEvalTags();
+      registerOptions.evalTags = _resolvedEvalTags ?? evalTags ?? [];
     }
 
     this.evalTags = registerOptions.evalTags ?? [];
@@ -330,7 +375,9 @@ export class TraceAIRecorder {
         type: t.type,
         value: t.value,
         eval_name: t.eval_name,
-        custom_eval_name: t.custom_eval_name
+        custom_eval_name: t.custom_eval_name,
+        model: t.model || null,
+        mapping: t.mapping || {}
       })),
       default_fi_endpoint: this.fiEndpoint,
       export_targets: [...this.exportTargets],

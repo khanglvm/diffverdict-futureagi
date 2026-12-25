@@ -245,24 +245,24 @@
 
     <div class="kpi-grid" id="kpi-grid">
       <div class="kpi">
-        <div class="kpi-label">Leaked hallucinations</div>
+        <div class="kpi-label">Leaked synthetic probes</div>
         <div class="kpi-val c-green" id="kpi-halluc">0.0%</div>
-        <div class="kpi-sub" id="kpi-halluc-sub">Down from 62.5% in unverified baseline</div>
+        <div class="kpi-sub" id="kpi-halluc-sub">Down from 42.9% in unverified regex baseline</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">Open-source F1</div>
+        <div class="kpi-label">Dev corpus F1</div>
         <div class="kpi-val c-green" id="kpi-f1">1.0000</div>
-        <div class="kpi-sub" id="kpi-f1-sub">Up from 0.3333 regex baseline on 18 real commits</div>
+        <div class="kpi-sub" id="kpi-f1-sub">Up from 0.8636 grounded regex baseline (18 cases / 17 commits)</div>
       </div>
       <div class="kpi">
         <div class="kpi-label">Citation faithfulness</div>
         <div class="kpi-val c-accent" id="kpi-faith">1.0000</div>
-        <div class="kpi-sub" id="kpi-faith-sub">Verified via @future-agi/ai-evaluation</div>
+        <div class="kpi-sub" id="kpi-faith-sub">Exact added-line quote check + @future-agi/ai-evaluation local score</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">Hallucinations blocked</div>
+        <div class="kpi-label">Synthetic probes blocked</div>
         <div class="kpi-val c-amber" id="kpi-blocked">15 / 15</div>
-        <div class="kpi-sub" id="kpi-blocked-sub">Mean review latency: 20.8 ms</div>
+        <div class="kpi-sub" id="kpi-blocked-sub">Warmed median latency: 3.3 ms</div>
       </div>
     </div>
 
@@ -288,8 +288,8 @@
         </table>
       </div>
       <div class="callout" style="margin-top: 16px;">
-        <strong>Why AST + dataflow and the grounding gate are both required:</strong>
-        On <code>OWASP/NodeGoat@c28fd67dbc</code>, the legacy regex scanner fires a false positive on comment line 25 (<code>// Insecure use of eval()</code>), capping grounded regex precision at 0.8889 while missing multi-line, variable-indirected, and Python security bugs (recall 0.3333). Replacing regex with Babel AST + Python structural taint raises recall to 1.0000, and pairing it with the citation + <code>@future-agi/ai-evaluation</code> guardrail cuts leaked LLM hallucinations from 38.5% to 0.0%.
+        <strong>Why AST + hunk-level taint and the grounding gate are both required:</strong>
+        Even with equal-effort regex rules across all <code>SEC-*</code> categories, on <code>OWASP/NodeGoat@c28fd67dbc</code> the regex scanner flags comment line 25 (<code>// Insecure use of eval()</code>) while missing variable-indirected multi-line bugs (grounded regex precision 0.9500, recall 0.7917, F1 0.8636). Pairing Babel AST + Python structural checks with exact diff-line grounding catches all 24 dev-corpus bugs and blocks all 15 synthetic hallucination probes.
       </div>
     </section>
 

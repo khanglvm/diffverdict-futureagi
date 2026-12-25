@@ -18,25 +18,25 @@
           {
             "key": "project_type",
             "value": {
-              "stringValue": "experiment"
+              "stringValue": "observe"
             }
           },
           {
             "key": "project_version_name",
             "value": {
-              "stringValue": "v2.0.0-demo"
+              "stringValue": "DEFAULT"
             }
           },
           {
             "key": "project_version_id",
             "value": {
-              "stringValue": "cd839323-2e37-4df3-bc4a-2efa9f1580cc"
+              "stringValue": "7867dd0d-c87d-4f03-b32c-e91521feb21f"
             }
           },
           {
             "key": "eval_tags",
             "value": {
-              "stringValue": "[{\"type\":\"OBSERVATION_SPAN_TYPE\",\"value\":\"LLM\",\"eval_name\":\"groundedness\",\"config\":{},\"mapping\":{\"input\":\"input.value\",\"output\":\"output.value\",\"context\":\"diff.context\"},\"custom_eval_name\":\"diffverdict_groundedness\"},{\"type\":\"OBSERVATION_SPAN_TYPE\",\"value\":\"AGENT\",\"eval_name\":\"factual_accuracy\",\"config\":{},\"mapping\":{\"input\":\"input.value\",\"output\":\"output.value\",\"context\":\"diff.context\"},\"custom_eval_name\":\"diffverdict_factual_accuracy\"}]"
+              "stringValue": "[]"
             }
           },
           {
@@ -91,107 +91,13 @@
           },
           "spans": [
             {
-              "traceId": "8ee020b7ecd7444aa6728716bf32fc3e",
-              "spanId": "02595af89a2149c2",
-              "parentSpanId": "",
-              "name": "diffverdict.review_pr",
-              "kind": 1,
-              "startTimeUnixNano": "1798171100136000000",
-              "endTimeUnixNano": "1798171100144397875",
-              "attributes": [
-                {
-                  "key": "fi.span.kind",
-                  "value": {
-                    "stringValue": "AGENT"
-                  }
-                },
-                {
-                  "key": "fi.project.name",
-                  "value": {
-                    "stringValue": "diffverdict-pr-agent"
-                  }
-                },
-                {
-                  "key": "fi.project.type",
-                  "value": {
-                    "stringValue": "experiment"
-                  }
-                },
-                {
-                  "key": "pr.id",
-                  "value": {
-                    "stringValue": "OSS-01:OWASP/NodeGoat@c28fd67dbc"
-                  }
-                },
-                {
-                  "key": "input.value",
-                  "value": {
-                    "stringValue": "OSS-01:OWASP/NodeGoat@c28fd67dbc (879 bytes)"
-                  }
-                },
-                {
-                  "key": "agent.analyzer_mode",
-                  "value": {
-                    "stringValue": "ast"
-                  }
-                },
-                {
-                  "key": "agent.grounding_gate_enabled",
-                  "value": {
-                    "boolValue": true
-                  }
-                },
-                {
-                  "key": "agent.legacy_line_bug",
-                  "value": {
-                    "boolValue": false
-                  }
-                },
-                {
-                  "key": "output.value",
-                  "value": {
-                    "stringValue": "{\"verdict\":\"BLOCK\",\"verifiedFindings\":3,\"hallucinationsBlocked\":1}"
-                  }
-                },
-                {
-                  "key": "verdict.decision",
-                  "value": {
-                    "stringValue": "BLOCK"
-                  }
-                },
-                {
-                  "key": "eval.faithfulness",
-                  "value": {
-                    "intValue": "1"
-                  }
-                },
-                {
-                  "key": "eval.fi_local_faithfulness",
-                  "value": {
-                    "doubleValue": 0.3333
-                  }
-                },
-                {
-                  "key": "eval.total_latency_ms",
-                  "value": {
-                    "doubleValue": 27.07
-                  }
-                }
-              ],
-              "events": [],
-              "status": {
-                "code": 1,
-                "message": ""
-              }
-            },
-            {
-              "traceId": "8ee020b7ecd7444aa6728716bf32fc3e",
-              "spanId": "e0ab30d799c74a44",
-              "parentSpanId": "02595af89a2149c2",
+              "traceId": "2e1f127802874264b3ac59eb72bf5354",
+              "spanId": "0820621a1d5a45f7",
+              "parentSpanId": "8693bb1603e940be",
               "name": "tool.parse_unified_diff",
               "kind": 1,
-              "startTimeUnixNano": "1798171100137000000",
-              "endTimeUnixNano": "1798171100137430375",
+              "startTimeUnixNano": "1798177071284000000",
+              "endTimeUnixNano": "1798177071284305500",
               "attributes": [
                 {
                   "key": "fi.span.kind",
@@ -208,7 +114,7 @@
                 {
                   "key": "fi.project.type",
                   "value": {
-                    "stringValue": "experiment"
+                    "stringValue": "observe"
                   }
                 },
                 {
@@ -237,13 +143,119 @@
               }
             },
             {
-              "traceId": "8ee020b7ecd7444aa6728716bf32fc3e",
-              "spanId": "def6bceb500d49cf",
-              "parentSpanId": "02595af89a2149c2",
+              "traceId": "2e1f127802874264b3ac59eb72bf5354",
+              "spanId": "8693bb1603e940be",
+              "parentSpanId": "",
+              "name": "diffverdict.review_pr",
+              "kind": 1,
+              "startTimeUnixNano": "1798177071284000000",
+              "endTimeUnixNano": "1798177071390516042",
+              "attributes": [
+                {
+                  "key": "fi.span.kind",
+                  "value": {
+                    "stringValue": "AGENT"
+                  }
+                },
+                {
+                  "key": "fi.project.name",
+                  "value": {
+                    "stringValue": "diffverdict-pr-agent"
+                  }
+                },
+                {
+                  "key": "fi.project.type",
+                  "value": {
+                    "stringValue": "observe"
+                  }
+                },
+                {
+                  "key": "pr.id",
+                  "value": {
+                    "stringValue": "OSS-01:OWASP/NodeGoat@c28fd67dbc"
+                  }
+                },
+                {
+                  "key": "input.value",
+                  "value": {
+                    "stringValue": "diff --git a/app/routes/contributions.js b/app/routes/contributions.js\nindex f3afe6e927..efccb669d2 100644\n--- a/app/routes/contributions.js\n+++ b/app/routes/contributions.js\n@@ -20,11 +20,19 @@ function ContributionsHandler(db) {\n     };\n \n     this.handleContributionsUpdate = function(req, res, next) {\n-        // Code fixed to prevent injection attacks\n+\n+        /*jslint evil: true */\n+        // Insecure use of eval() to parse inputs\n+        var preTax = eval(req.body.preTax);\n+        var afterTax = eval(req.body.afterTax);\n+        var roth = eval(req.body.roth);\n+\n+        /*\n+        //Fix for A1 -1 SSJS Injection attacks - uses alternate method to eval\n         var preTax = parseInt(req.body.preTax);\n         var afterTax = parseInt(req.body.afterTax);\n         var roth = parseInt(req.body.roth);\n-\n+        */\n         var userId = req.session.userId;\n \n \n"
+                  }
+                },
+                {
+                  "key": "agent.analyzer_mode",
+                  "value": {
+                    "stringValue": "ast"
+                  }
+                },
+                {
+                  "key": "agent.grounding_gate_enabled",
+                  "value": {
+                    "boolValue": true
+                  }
+                },
+                {
+                  "key": "agent.legacy_line_bug",
+                  "value": {
+                    "boolValue": false
+                  }
+                },
+                {
+                  "key": "output.value",
+                  "value": {
+                    "stringValue": "{\"verdict\":\"BLOCK\",\"faithfulnessGatePassed\":true,\"verifiedFindings\":[{\"ruleId\":\"SEC-003\",\"severity\":\"high\",\"file\":\"app/routes/contributions.js\",\"line\":26,\"quote\":\"var preTax = eval(req.body.preTax);\",\"message\":\"Dynamic code execution via eval() allows arbitrary code injection.\"},{\"ruleId\":\"SEC-003\",\"severity\":\"high\",\"file\":\"app/routes/contributions.js\",\"line\":27,\"quote\":\"var afterTax = eval(req.body.afterTax);\",\"message\":\"Dynamic code execution via eval() allows arbitrary code injection.\"},{\"ruleId\":\"SEC-003\",\"severity\":\"high\",\"file\":\"app/routes/contributions.js\",\"line\":28,\"quote\":\"var roth = eval(req.body.roth);\",\"message\":\"Dynamic code execution via eval() allows arbitrary code injection.\"}],\"hallucinationsBlocked\":1}"
+                  }
+                },
+                {
+                  "key": "verdict.decision",
+                  "value": {
+                    "stringValue": "BLOCK"
+                  }
+                },
+                {
+                  "key": "eval.faithfulness",
+                  "value": {
+                    "intValue": "1"
+                  }
+                },
+                {
+                  "key": "eval.min_faithfulness",
+                  "value": {
+                    "doubleValue": 0.9
+                  }
+                },
+                {
+                  "key": "eval.faithfulness_gate_passed",
+                  "value": {
+                    "boolValue": true
+                  }
+                },
+                {
+                  "key": "eval.fi_local_faithfulness",
+                  "value": {
+                    "doubleValue": 0.3333
+                  }
+                },
+                {
+                  "key": "eval.total_latency_ms",
+                  "value": {
+                    "doubleValue": 197.601
+                  }
+                }
+              ],
+              "events": [],
+              "status": {
+                "code": 1,
+                "message": ""
+              }
+            },
+            {
+              "traceId": "2e1f127802874264b3ac59eb72bf5354",
+              "spanId": "1f2617fef1944542",
+              "parentSpanId": "8693bb1603e940be",
               "name": "tool.recall_episodic_memory",
               "kind": 1,
-              "startTimeUnixNano": "1798171100137000000",
-              "endTimeUnixNano": "1798171100137079500",
+              "startTimeUnixNano": "1798177071292000000",
+              "endTimeUnixNano": "1798177071292043583",
               "attributes": [
                 {
                   "key": "fi.span.kind",
@@ -260,7 +272,7 @@
                 {
                   "key": "fi.project.type",
                   "value": {
-                    "stringValue": "experiment"
+                    "stringValue": "observe"
                   }
                 },
                 {
@@ -274,6 +286,12 @@
                   "value": {
                     "intValue": "0"
                   }
+                },
+                {
+                  "key": "memory.persistent",
+                  "value": {
+                    "boolValue": true
+                  }
                 }
               ],
               "events": [],
@@ -283,13 +301,13 @@
               }
             },
             {
-              "traceId": "8ee020b7ecd7444aa6728716bf32fc3e",
-              "spanId": "62c170c66c0f4503",
-              "parentSpanId": "02595af89a2149c2",
+              "traceId": "2e1f127802874264b3ac59eb72bf5354",
+              "spanId": "95aa665ea3b24610",
+              "parentSpanId": "8693bb1603e940be",
               "name": "tool.ast_static_analysis",
               "kind": 1,
-              "startTimeUnixNano": "1798171100137000000",
-              "endTimeUnixNano": "1798171100141856834",
+              "startTimeUnixNano": "1798177071292000000",
+              "endTimeUnixNano": "1798177071338434208",
               "attributes": [
                 {
                   "key": "fi.span.kind",
@@ -306,7 +324,7 @@
                 {
                   "key": "fi.project.type",
                   "value": {
-                    "stringValue": "experiment"
+                    "stringValue": "observe"
                   }
                 },
                 {
@@ -335,18 +353,18 @@
               }
             },
             {
-              "traceId": "8ee020b7ecd7444aa6728716bf32fc3e",
-              "spanId": "881408fcd59b4f62",
-              "parentSpanId": "02595af89a2149c2",
-              "name": "llm.propose_candidate_findings",
+              "traceId": "2e1f127802874264b3ac59eb72bf5354",
+              "spanId": "41fafda3b5024f72",
+              "parentSpanId": "8693bb1603e940be",
+              "name": "tool.deterministic_review_pass",
               "kind": 1,
-              "startTimeUnixNano": "1798171100142000000",
-              "endTimeUnixNano": "1798171100142453416",
+              "startTimeUnixNano": "1798177071374000000",
+              "endTimeUnixNano": "1798177071374300292",
               "attributes": [
                 {
                   "key": "fi.span.kind",
                   "value": {
-                    "stringValue": "LLM"
+                    "stringValue": "TOOL"
                   }
                 },
                 {
@@ -358,79 +376,25 @@
                 {
                   "key": "fi.project.type",
                   "value": {
-                    "stringValue": "experiment"
+                    "stringValue": "observe"
                   }
                 },
                 {
-                  "key": "diff.context",
+                  "key": "review.mode",
                   "value": {
-                    "stringValue": "diff --git a/app/routes/contributions.js b/app/routes/contributions.js\nindex f3afe6e927..efccb669d2 100644\n--- a/app/routes/contributions.js\n+++ b/app/routes/contributions.js\n@@ -20,11 +20,19 @@ function ContributionsHandler(db) {\n     };\n \n     this.handleContributionsUpdate = function(req, res, next) {\n-        // Code fixed to prevent injection attacks\n+\n+        /*jslint evil: true */\n+        // Insecure use of eval() to parse inputs\n+        var preTax = eval(req.body.preTax);\n+        var afterTax = eval(req.body.afterTax);\n+        var roth = eval(req.body.roth);\n+\n+        /*\n+        //Fix for A1 -1 SSJS Injection attacks - uses alternate method to eval\n         var preTax = parseInt(req.body.preTax);\n         var afterTax = parseInt(req.body.afterTax);\n         var roth = parseInt(req.body.roth);\n-\n+        */\n         var userId = req.session.userId;\n \n \n"
+                    "stringValue": "deterministic-only"
                   }
                 },
                 {
-                  "key": "input.value",
+                  "key": "candidates.static_count",
                   "value": {
-                    "stringValue": "Review OSS-01:OWASP/NodeGoat@c28fd67dbc (1 files, +10 lines)"
+                    "intValue": "3"
                   }
                 },
                 {
-                  "key": "gen_ai.provider.name",
+                  "key": "candidates.injected_count",
                   "value": {
-                    "stringValue": "none"
-                  }
-                },
-                {
-                  "key": "gen_ai.request.model",
-                  "value": {
-                    "stringValue": "ast-deterministic-only"
-                  }
-                },
-                {
-                  "key": "gen_ai.usage.input_tokens",
-                  "value": {
-                    "intValue": "0"
-                  }
-                },
-                {
-                  "key": "gen_ai.usage.output_tokens",
-                  "value": {
-                    "intValue": "0"
-                  }
-                },
-                {
-                  "key": "gen_ai.usage.total_tokens",
-                  "value": {
-                    "intValue": "0"
-                  }
-                },
-                {
-                  "key": "gen_ai.cost.total",
-                  "value": {
-                    "intValue": "0"
-                  }
-                },
-                {
-                  "key": "output.value",
-                  "value": {
-                    "stringValue": "{\"staticCandidates\":3,\"llmCandidates\":0,\"injectedCandidates\":1}"
-                  }
-                },
-                {
-                  "key": "llm.executed",
-                  "value": {
-                    "boolValue": false
-                  }
-                },
-                {
-                  "key": "llm.latency_ms",
-                  "value": {
-                    "doubleValue": 0.005
-                  }
-                },
-                {
-                  "key": "llm.schema_valid",
-                  "value": {
-                    "boolValue": true
+                    "intValue": "1"
                   }
                 },
                 {
@@ -447,13 +411,13 @@
               }
             },
             {
-              "traceId": "8ee020b7ecd7444aa6728716bf32fc3e",
-              "spanId": "7096282ba4f149aa",
-              "parentSpanId": "02595af89a2149c2",
+              "traceId": "2e1f127802874264b3ac59eb72bf5354",
+              "spanId": "131e865ba1cf4de1",
+              "parentSpanId": "8693bb1603e940be",
               "name": "guardrail.verify_citations_and_faithfulness",
               "kind": 1,
-              "startTimeUnixNano": "1798171100143000000",
-              "endTimeUnixNano": "1798171100144151417",
+              "startTimeUnixNano": "1798177071374000000",
+              "endTimeUnixNano": "1798177071389737625",
               "attributes": [
                 {
                   "key": "fi.span.kind",
@@ -470,7 +434,7 @@
                 {
                   "key": "fi.project.type",
                   "value": {
-                    "stringValue": "experiment"
+                    "stringValue": "observe"
                   }
                 },
                 {
@@ -513,7 +477,7 @@
               "events": [
                 {
                   "name": "hallucination_blocked",
-                  "timeUnixNano": "1798171100144120083",
+                  "timeUnixNano": "1798177071389692667",
                   "attributes": [
                     {
                       "key": "ruleId",
@@ -554,13 +518,13 @@
               }
             },
             {
-              "traceId": "8ee020b7ecd7444aa6728716bf32fc3e",
-              "spanId": "3fbf3759b1bb42b2",
-              "parentSpanId": "02595af89a2149c2",
+              "traceId": "2e1f127802874264b3ac59eb72bf5354",
+              "spanId": "03be741fe8c74d3d",
+              "parentSpanId": "8693bb1603e940be",
               "name": "evaluator.emit_merge_verdict",
               "kind": 1,
-              "startTimeUnixNano": "1798171100144000000",
-              "endTimeUnixNano": "1798171100144052792",
+              "startTimeUnixNano": "1798177071390000000",
+              "endTimeUnixNano": "1798177071390094541",
               "attributes": [
                 {
                   "key": "fi.span.kind",
@@ -577,7 +541,7 @@
                 {
                   "key": "fi.project.type",
                   "value": {
-                    "stringValue": "experiment"
+                    "stringValue": "observe"
                   }
                 },
                 {
@@ -590,6 +554,18 @@
                   "key": "eval.faithfulness",
                   "value": {
                     "intValue": "1"
+                  }
+                },
+                {
+                  "key": "eval.min_faithfulness",
+                  "value": {
+                    "doubleValue": 0.9
+                  }
+                },
+                {
+                  "key": "eval.faithfulness_gate_passed",
+                  "value": {
+                    "boolValue": true
                   }
                 },
                 {
@@ -607,7 +583,7 @@
                 {
                   "key": "eval.total_latency_ms",
                   "value": {
-                    "doubleValue": 27.07
+                    "doubleValue": 197.601
                   }
                 }
               ],

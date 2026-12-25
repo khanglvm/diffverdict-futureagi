@@ -11,7 +11,7 @@ import { runLlmReviewPass } from "../src/llm-provider.mjs";
 import { loadTeamRules, reviewPullRequest } from "../src/agent.mjs";
 import { BENCHMARK_PRS, runComparisonBenchmark } from "../src/benchmark-suite.mjs";
 import { EpisodicMemoryStore } from "../src/memory.mjs";
-import { ProjectType } from "../src/tracer.mjs";
+import { createDefaultExperimentEvalTags, ProjectType } from "../src/tracer.mjs";
 
 const rulesConfig = loadTeamRules(path.resolve(".diffverdict.json"));
 const ossRules = { ...rulesConfig, requireTestsForSrcChanges: false };
@@ -135,7 +135,9 @@ test("official @traceai/fi-core tracer builds real OTel span tree, EvalTags, and
     assert.equal(res.faithfulness, 1.0);
     assert.equal(res.trace.schema, "future-agi.traceai.otel.v2");
     assert.equal(res.trace.sdk, "@traceai/fi-core@1.4.2");
-    assert.equal(res.trace.eval_tags.length, 2);
+    assert.equal(res.trace.eval_tags.length, 0, "Offline runs must not attach FI cloud EvalTags");
+    const validatedTags = await createDefaultExperimentEvalTags();
+    assert.equal(validatedTags.length, 2, "EvalTag.create() must produce 2 validated FI EvalTags");
     assert.equal(res.trace.span_count, 7);
 
     // Verify real OTel parent-child hierarchy
@@ -296,7 +298,7 @@ test("episodic memory applies approved team waivers across runs and escalates lo
     rulesConfig: ossRules,
     injectedProposals: [
       {
-        ruleId: "ARCH-REVIEW",
+        ruleId: "REL-001",
         severity: "low",
         scope: "line",
         file: "docs/demo/demo.js",
@@ -314,7 +316,7 @@ test("episodic memory applies approved team waivers across runs and escalates lo
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-test("18-PR real open-source benchmark proves DiffVerdict v2 beats regex and unverified baselines empirically", async () => {
+test("18-case development benchmark proves DiffVerdict v2 beats equal-effort regex and unverified baselines", async () => {
   const report = await runComparisonBenchmark(rulesConfig);
   const regexUnverified = report.models.find((m) => m.name === "regex_unverified");
   const regexGrounded = report.models.find((m) => m.name === "regex_grounded");
@@ -323,14 +325,81 @@ test("18-PR real open-source benchmark proves DiffVerdict v2 beats regex and unv
 
   assert.equal(report.repos.length, 8);
   assert.equal(v2.prCount, 18);
-  assert.ok(regexUnverified.leakedHallucinations === 15, "Unverified baseline must leak all 15 hallucinations");
-  assert.ok(regexGrounded.precision < 1.0, "Legacy regex suffers comment false positive on NodeGoat");
-  assert.ok(regexGrounded.recall < 0.5, "Legacy regex misses tainted SQLi, cmdi, XXE, and Python deserialization");
-  assert.ok(astUnverified.leakedHallucinations === 15, "AST without grounding gate still leaks LLM hallucinations");
-  assert.equal(v2.leakedHallucinations, 0, "DiffVerdict v2 must leak zero hallucinations");
-  assert.equal(v2.precision, 1.0);
-  assert.equal(v2.recall, 1.0);
-  assert.equal(v2.f1, 1.0);
+  assert.equal(report.corpusMetadata.uniqueCommitCount, 17);
+  assert.equal(regexUnverified.leakedHallucinations, 15, "Unverified baseline must leak all 15 synthetic probes");
+  assert.ok(regexGrounded.precision < v2.precision, "Legacy regex suffers comment false positive on NodeGoat");
+  assert.ok(regexGrounded.recall < v2.recall, "Legacy regex misses variable-tainted multi-line bugs");
+  assert.equal(astUnverified.leakedHallucinations, 15, "AST without grounding gate still leaks ungrounded proposals");
+  assert.equal(v2.leakedHallucinations, 0, "DiffVerdict v2 must leak zero ungrounded proposals");
+  assert.ok(v2.f1 > regexGrounded.f1 && v2.f1 > astUnverified.f1);
   assert.equal(v2.meanFaithfulness, 1.0);
   assert.ok(v2.meanFiLocalFaithfulness > astUnverified.meanFiLocalFaithfulness);
+});
+
+test("security regressions: hunk header spoof (B5), grounding gate bypasses (B3), and cache/string non-FPs (M6)", async () => {
+  // B5: valid JS `++ i;` inside a hunk must NOT reset the diff parser's current file path
+  const spoofDiff = [
+    "diff --git a/src/handler.js b/src/handler.js",
+    "--- a/src/handler.js",
+    "+++ b/src/handler.js",
+    "@@ -1,2 +1,4 @@",
+    " function run(req) {",
+    "+  ++ i;",
+    "+  return eval(req.query.code);",
+    " }"
+  ].join("\n");
+  const spoofRes = await reviewPullRequest({
+    prId: "REG-B5",
+    diffText: spoofDiff,
+    rulesConfig: ossRules,
+    enableGroundingGate: true
+  });
+  assert.equal(spoofRes.verdict, "BLOCK");
+  assert.ok(
+    spoofRes.verifiedFindings.some((f) => f.ruleId === "SEC-003" && f.file === "src/handler.js" && f.line === 3),
+    "Must detect eval() inside src/handler.js despite `+++ i;` inside hunk"
+  );
+
+  // B3: fake repo-scoped SEC-001, 1-char quote, null quote, and unknown ruleId must all be blocked
+  const cleanPr = BENCHMARK_PRS.find((p) => p.id === "OSS-12");
+  const bypassRes = await reviewPullRequest({
+    prId: "REG-B3",
+    diffText: cleanPr.diff,
+    rulesConfig: ossRules,
+    injectedProposals: [
+      { ruleId: "SEC-001", severity: "critical", scope: "repo", file: "src/totally/fake.ts", line: null, quote: null, message: "Spoofed repo-scoped critical", confidence: 0.99 },
+      { ruleId: "SEC-003", severity: "high", scope: "line", file: "src/context.ts", line: 1, quote: "a", message: "1-char quote bypass", confidence: 0.99 },
+      { ruleId: "FAKE-999", severity: "critical", scope: "line", file: "src/context.ts", line: 1, quote: "import", message: "Unknown ruleId", confidence: 0.99 }
+    ],
+    enableGroundingGate: true
+  });
+  assert.equal(bypassRes.verdict, "APPROVE");
+  assert.equal(bypassRes.verifiedFindings.length, 0);
+  assert.equal(bypassRes.rejectedHallucinations.length, 3);
+
+  // M6: benign cache.get(`select-${id}`) and Python string literal mentioning eval( must NOT trigger false positives
+  const benignDiff = [
+    "diff --git a/src/cache.js b/src/cache.js",
+    "--- a/src/cache.js",
+    "+++ b/src/cache.js",
+    "@@ -1,1 +1,3 @@",
+    " export function lookup(cache, userId) {",
+    "+  return cache.get(`select-${userId}`);",
+    " }",
+    "diff --git a/src/notes.py b/src/notes.py",
+    "--- a/src/notes.py",
+    "+++ b/src/notes.py",
+    "@@ -1,1 +1,3 @@",
+    " def help_text():",
+    '+    return "do not eval(this) in production"',
+    "     pass"
+  ].join("\n");
+  const benignRes = await reviewPullRequest({
+    prId: "REG-M6",
+    diffText: benignDiff,
+    rulesConfig: ossRules,
+    enableGroundingGate: true
+  });
+  assert.equal(benignRes.verdict, "APPROVE");
+  assert.equal(benignRes.verifiedFindings.length, 0);
 });

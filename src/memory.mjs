@@ -4,15 +4,16 @@ import path from "node:path";
 /**
  * Crash-safe episodic memory store modeled after future-agi/omega FileMemoryStore.
  * Remembers waived rules and human-reviewed false-positive dismissals across runs.
+ * Passing filePath = null creates an isolated empty in-memory store with no disk I/O.
  */
 export class EpisodicMemoryStore {
-  constructor(filePath = ".diffverdict-memory.json") {
-    this.filePath = filePath;
+  constructor(filePath = null) {
+    this.filePath = filePath || null;
     this.data = this._load();
   }
 
   _load() {
-    if (!fs.existsSync(this.filePath)) {
+    if (!this.filePath || !fs.existsSync(this.filePath)) {
       return { version: 1, episodes: [], waivers: [] };
     }
     try {
@@ -28,6 +29,7 @@ export class EpisodicMemoryStore {
   }
 
   _persist() {
+    if (!this.filePath) return;
     fs.mkdirSync(path.dirname(path.resolve(this.filePath)), { recursive: true });
     const tmp = `${this.filePath}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(this.data, null, 2) + "\n", "utf8");

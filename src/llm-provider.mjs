@@ -193,12 +193,15 @@ export async function runLlmReviewPass({ diffText, rulesConfig, llmConfig = null
       inputTokens = Number(data?.usage?.prompt_tokens || 0);
       outputTokens = Number(data?.usage?.completion_tokens || 0);
     } else if (cfg.provider === "gemini") {
-      const url = `${cfg.baseUrl}/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+      const url = `${cfg.baseUrl}/models/${encodeURIComponent(cfg.model)}:generateContent`;
       const res = await fetchWithTimeout(
         url,
         {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: {
+            "content-type": "application/json",
+            "x-goog-api-key": cfg.apiKey
+          },
           body: JSON.stringify({
             contents: [{ role: "user", parts: [{ text: prompt }] }],
             generationConfig: {

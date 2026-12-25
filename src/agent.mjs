@@ -1,10 +1,8 @@
 import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import { parseUnifiedDiff } from "./diff-parser.mjs";
 import { runAstStaticAnalysis } from "./ast-analyzer.mjs";
 import { runLegacyRegexProposal } from "./legacy-regex.mjs";
-import { runLlmReviewPass } from "./llm-provider.mjs";
+import { resolveLlmConfig, runLlmReviewPass } from "./llm-provider.mjs";
 import { evaluateFindingFaithfulness, runFutureAgiCloudGroundedness } from "./evaluator.mjs";
 import { EpisodicMemoryStore } from "./memory.mjs";
 import { TraceAIRecorder, FISpanKind, SemanticConventions, ProjectType } from "./tracer.mjs";
@@ -34,19 +32,26 @@ export async function reviewPullRequest({
   otlpEndpoint = null
 }) {
   const runStartMs = performance.now();
+  const resolvedLlm = resolveLlmConfig(llmConfig);
+  const willRunRealLlm =
+    resolvedLlm.provider !== "none" &&
+    !((resolvedLlm.provider === "openai" || resolvedLlm.provider === "gemini") && !resolvedLlm.apiKey);
 
-  const tracer = new TraceAIRecorder({
+  const tracer = await TraceAIRecorder.create({
     projectName,
     projectType,
     projectVersionName,
-    otlpEndpoint
+    otlpEndpoint,
+    includeLlmGroundedness: willRunRealLlm
   });
+
+  const diffSnippet = String(diffText || "").slice(0, 4000);
 
   const rootSpan = tracer.startSpan("diffverdict.review_pr", {
     kind: FISpanKind.AGENT,
     attributes: {
       "pr.id": prId,
-      [SemanticConventions.INPUT_VALUE]: `${prId} (${Buffer.byteLength(diffText || "", "utf8")} bytes)`,
+      [SemanticConventions.INPUT_VALUE]: diffSnippet,
       "agent.analyzer_mode": analyzerMode,
       "agent.grounding_gate_enabled": enableGroundingGate,
       "agent.legacy_line_bug": buggyLegacyLineTracking
@@ -67,21 +72,21 @@ export async function reviewPullRequest({
   });
   parseSpan.end();
 
-  // Step 2: Load episodic waivers from crash-safe memory
+  // Step 2: Load episodic waivers (isolated empty in-memory store unless memoryStore is passed)
   const memSpan = tracer.startSpan("tool.recall_episodic_memory", {
     kind: FISpanKind.TOOL,
     parentContext: rootSpan.context
   });
-  const ephemeralMemPath = path.join(os.tmpdir(), "diffverdict-ephemeral-mem.json");
-  const memory = memoryStore || new EpisodicMemoryStore(ephemeralMemPath);
+  const memory = memoryStore || new EpisodicMemoryStore(null);
   const memSummary = memory.getSummary();
   memSpan.setAttributes({
     "memory.active_waivers": memSummary.activeWaivers,
-    "memory.prior_episodes": memSummary.totalEpisodes
+    "memory.prior_episodes": memSummary.totalEpisodes,
+    "memory.persistent": Boolean(memoryStore && memoryStore.filePath)
   });
   memSpan.end();
 
-  // Step 3: Compiler-backed AST & structural static analysis (or legacy regex for ablation)
+  // Step 3: Static analysis (Babel AST + Python structural rules, or legacy regex for ablation)
   const staticSpan = tracer.startSpan("tool.ast_static_analysis", {
     kind: FISpanKind.TOOL,
     parentContext: rootSpan.context,
@@ -97,40 +102,62 @@ export async function reviewPullRequest({
   staticSpan.setAttribute("candidates.static_count", staticFindings.length);
   staticSpan.end();
 
-  // Step 4: Pluggable LLM review pass (OpenAI-compatible / Gemini / Ollama / deterministic fallback)
-  const llmSpan = tracer.startSpan("llm.propose_candidate_findings", {
-    kind: FISpanKind.LLM,
-    parentContext: rootSpan.context,
-    attributes: {
-      "diff.context": String(diffText || "").slice(0, 2000),
-      [SemanticConventions.INPUT_VALUE]: `Review ${prId} (${parsedFiles.length} files, +${totalAddedLines} lines)`
+  // Step 4: Candidate proposal pass
+  // Only emit an LLM span with gen_ai.* attributes when a real LLM provider runs.
+  // In deterministic-only mode, emit a TOOL span with no fake gen_ai.* attributes.
+  let llmResult;
+  if (willRunRealLlm) {
+    const llmSpan = tracer.startSpan("llm.propose_candidate_findings", {
+      kind: FISpanKind.LLM,
+      parentContext: rootSpan.context,
+      attributes: {
+        [SemanticConventions.INPUT_VALUE]: diffSnippet
+      }
+    });
+    llmResult = await runLlmReviewPass({ diffText, rulesConfig, llmConfig });
+    const totalCandidatesCount = staticFindings.length + llmResult.findings.length + injectedProposals.length;
+    llmSpan.setAttributes({
+      [SemanticConventions.GEN_AI_PROVIDER_NAME]: llmResult.provider,
+      [SemanticConventions.GEN_AI_REQUEST_MODEL]: llmResult.model,
+      [SemanticConventions.GEN_AI_USAGE_INPUT_TOKENS]: llmResult.inputTokens,
+      [SemanticConventions.GEN_AI_USAGE_OUTPUT_TOKENS]: llmResult.outputTokens,
+      [SemanticConventions.GEN_AI_USAGE_TOTAL_TOKENS]: llmResult.totalTokens,
+      [SemanticConventions.GEN_AI_COST_TOTAL]: llmResult.estimatedCostUsd,
+      [SemanticConventions.OUTPUT_VALUE]: JSON.stringify({
+        findings: llmResult.findings,
+        staticCandidates: staticFindings.length,
+        injectedCandidates: injectedProposals.length
+      }),
+      "llm.executed": llmResult.executed,
+      "llm.latency_ms": llmResult.latencyMs,
+      "llm.schema_valid": llmResult.schemaValid,
+      "candidates.total": totalCandidatesCount
+    });
+    if (llmResult.error) {
+      llmSpan.addEvent("llm_provider_fallback", { error: llmResult.error, provider: llmResult.provider });
     }
-  });
-  const llmResult = await runLlmReviewPass({ diffText, rulesConfig, llmConfig });
-  const rawCandidates = [...staticFindings, ...llmResult.findings, ...injectedProposals];
-  llmSpan.setAttributes({
-    [SemanticConventions.GEN_AI_PROVIDER_NAME]: llmResult.provider,
-    [SemanticConventions.GEN_AI_REQUEST_MODEL]: llmResult.model,
-    [SemanticConventions.GEN_AI_USAGE_INPUT_TOKENS]: llmResult.inputTokens,
-    [SemanticConventions.GEN_AI_USAGE_OUTPUT_TOKENS]: llmResult.outputTokens,
-    [SemanticConventions.GEN_AI_USAGE_TOTAL_TOKENS]: llmResult.totalTokens,
-    [SemanticConventions.GEN_AI_COST_TOTAL]: llmResult.estimatedCostUsd,
-    [SemanticConventions.OUTPUT_VALUE]: JSON.stringify({
-      staticCandidates: staticFindings.length,
-      llmCandidates: llmResult.findings.length,
-      injectedCandidates: injectedProposals.length
-    }),
-    "llm.executed": llmResult.executed,
-    "llm.latency_ms": llmResult.latencyMs,
-    "llm.schema_valid": llmResult.schemaValid,
-    "candidates.total": rawCandidates.length
-  });
-  if (llmResult.error) {
-    llmSpan.addEvent("llm_provider_fallback", { error: llmResult.error, provider: llmResult.provider });
+    llmSpan.end();
+  } else {
+    const detSpan = tracer.startSpan("tool.deterministic_review_pass", {
+      kind: FISpanKind.TOOL,
+      parentContext: rootSpan.context,
+      attributes: {
+        "review.mode": "deterministic-only"
+      }
+    });
+    llmResult = await runLlmReviewPass({ diffText, rulesConfig, llmConfig });
+    const totalCandidatesCount = staticFindings.length + injectedProposals.length;
+    detSpan.setAttributes({
+      "candidates.static_count": staticFindings.length,
+      "candidates.injected_count": injectedProposals.length,
+      "candidates.total": totalCandidatesCount
+    });
+    detSpan.end();
   }
-  llmSpan.end();
 
-  // Step 5: Future AGI Grounding & Faithfulness Guardrail
+  const rawCandidates = [...staticFindings, ...llmResult.findings, ...injectedProposals];
+
+  // Step 5: Diff-Citation Grounding & Future AGI Local Evaluation Guardrail
   const guardSpan = tracer.startSpan("guardrail.verify_citations_and_faithfulness", {
     kind: FISpanKind.GUARDRAIL,
     parentContext: rootSpan.context,
@@ -152,7 +179,7 @@ export async function reviewPullRequest({
     if (seenKeys.has(dedupeKey)) continue;
     seenKeys.add(dedupeKey);
 
-    const evalRes = evaluateFindingFaithfulness(cand, canonicalFiles);
+    const evalRes = evaluateFindingFaithfulness(cand, canonicalFiles, rulesConfig);
 
     if (enableGroundingGate && !evalRes.faithful) {
       rejectedHallucinations.push({
@@ -220,21 +247,11 @@ export async function reviewPullRequest({
   });
   guardSpan.end();
 
-  // Step 6: Compute merge gate verdict + optional live Future AGI Cloud Groundedness check
+  // Step 6: Compute merge gate verdict + enforce minFaithfulness + optional Future AGI Cloud Groundedness check
   const evalSpan = tracer.startSpan("evaluator.emit_merge_verdict", {
     kind: FISpanKind.EVALUATOR,
     parentContext: rootSpan.context
   });
-
-  const hasBlocking = verifiedFindings.some((f) =>
-    ["critical", "high"].includes(String(f.severity || "").toLowerCase())
-  );
-  let verdict = "APPROVE";
-  if (hasBlocking) {
-    verdict = "BLOCK";
-  } else if (humanEscalations.length > 0 || verifiedFindings.length > 0) {
-    verdict = "NEEDS_HUMAN";
-  }
 
   const meanFaithfulness =
     verifiedFindings.length === 0
@@ -246,12 +263,37 @@ export async function reviewPullRequest({
           ).toFixed(4)
         );
 
-  let cloudEvalStatus = { executed: false, reason: "disabled_or_no_fi_keys" };
+  const minFaithfulness = typeof rulesConfig?.minFaithfulness === "number"
+    ? rulesConfig.minFaithfulness
+    : 0.9;
+  const faithfulnessGatePassed = meanFaithfulness >= minFaithfulness;
+
+  const hasBlocking = verifiedFindings.some((f) =>
+    ["critical", "high"].includes(String(f.severity || "").toLowerCase())
+  );
+  let verdict = "APPROVE";
+  if (hasBlocking) {
+    verdict = "BLOCK";
+  } else if (!faithfulnessGatePassed || humanEscalations.length > 0 || verifiedFindings.length > 0) {
+    verdict = "NEEDS_HUMAN";
+  }
+
+  const verifiedFindingsSummary = verifiedFindings.map((f) => ({
+    ruleId: f.ruleId,
+    severity: f.severity,
+    file: f.file,
+    line: f.line,
+    quote: f.quote,
+    message: f.message
+  }));
+
+  let cloudEvalStatus = { executed: false, score: null, reason: "disabled_or_no_fi_keys", raw: null };
   if (enableCloudEval && verifiedFindings.length > 0) {
     cloudEvalStatus = await runFutureAgiCloudGroundedness({
-      query: `Audit merge verdict ${verdict} for ${prId}`,
-      response: verifiedFindings.map((f) => `${f.ruleId} ${f.file}:${f.line} ${f.quote} - ${f.message}`).join("\n"),
-      context: String(diffText || "").slice(0, 4000)
+      input: diffSnippet,
+      output: verifiedFindings
+        .map((f) => `${f.ruleId} ${f.file}:${f.line ?? "repo"} ${f.quote || ""} - ${f.message}`)
+        .join("\n")
     });
   }
 
@@ -260,13 +302,15 @@ export async function reviewPullRequest({
   evalSpan.setAttributes({
     "verdict.decision": verdict,
     "eval.faithfulness": meanFaithfulness,
+    "eval.min_faithfulness": minFaithfulness,
+    "eval.faithfulness_gate_passed": faithfulnessGatePassed,
     "eval.fi_local_faithfulness": meanFiLocalFaithfulness,
     "eval.cloud_executed": Boolean(cloudEvalStatus.executed),
     "eval.total_latency_ms": totalLatencyMs
   });
   evalSpan.end();
 
-  // Step 7: Record episode in crash-safe memory
+  // Step 7: Record episode in crash-safe memory when a persistent store was supplied
   if (memoryStore) {
     memoryStore.recordEpisode({
       prId,
@@ -283,11 +327,14 @@ export async function reviewPullRequest({
   rootSpan.setAttributes({
     [SemanticConventions.OUTPUT_VALUE]: JSON.stringify({
       verdict,
-      verifiedFindings: verifiedFindings.length,
+      faithfulnessGatePassed,
+      verifiedFindings: verifiedFindingsSummary,
       hallucinationsBlocked: rejectedHallucinations.length
     }),
     "verdict.decision": verdict,
     "eval.faithfulness": meanFaithfulness,
+    "eval.min_faithfulness": minFaithfulness,
+    "eval.faithfulness_gate_passed": faithfulnessGatePassed,
     "eval.fi_local_faithfulness": meanFiLocalFaithfulness,
     "eval.total_latency_ms": totalLatencyMs
   });
@@ -308,6 +355,8 @@ export async function reviewPullRequest({
     waivedFindings,
     humanEscalations,
     faithfulness: meanFaithfulness,
+    minFaithfulness,
+    faithfulnessGatePassed,
     fiLocalFaithfulness: meanFiLocalFaithfulness,
     cloudEvalStatus,
     llmMetrics: {
